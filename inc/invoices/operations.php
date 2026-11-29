@@ -313,10 +313,19 @@ function zigurat_invoice_page_url($args = array())
     return add_query_arg($args, $url);
 }
 
-function zigurat_invoice_get($invoice_id)
+function zigurat_invoice_accounting_revision($invoice)
+{
+    return hash('sha256', serialize(array(
+        (int) $invoice->grand_total, (int) $invoice->paid_amount,
+        (int) $invoice->deduction_amount, (string) $invoice->deduction_note,
+    )));
+}
+
+function zigurat_invoice_get($invoice_id, $for_update = false)
 {
     global $wpdb;
-    $invoice = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . zigurat_invoices_table_name() . ' WHERE id = %d', absint($invoice_id)));
+    $sql = 'SELECT * FROM ' . zigurat_invoices_table_name() . ' WHERE id = %d' . ($for_update ? ' FOR UPDATE' : '');
+    $invoice = $wpdb->get_row($wpdb->prepare($sql, absint($invoice_id)));
     if (!$invoice) {
         return null;
     }
@@ -1061,7 +1070,9 @@ function zigurat_invoice_save($data)
     $invoice_table = zigurat_invoices_table_name();
     $items_table = zigurat_invoice_items_table_name();
     $sequence_table = zigurat_invoice_sequences_table_name();
-    $wpdb->query('START TRANSACTION');
+    if ($wpdb->query('START TRANSACTION') === false) {
+        return new WP_Error('database', 'شروع ذخیره فاکتور انجام نشد.');
+    }
     $number_suffix = 0;
     $parent_invoice_id = 0;
     $allow_branches = !empty($data['allow_branches']) ? 1 : 0;
@@ -1074,6 +1085,11 @@ function zigurat_invoice_save($data)
         if (zigurat_invoice_is_locked($locked)) {
             $wpdb->query('ROLLBACK');
             return new WP_Error('invoice_locked', zigurat_invoice_lock_reason_label($locked));
+        }
+        $revision = $data['accounting_revision'] ?? zigurat_invoice_accounting_revision($existing);
+        if ($type === 'invoice' && $revision !== zigurat_invoice_accounting_revision($locked)) {
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('stale_accounting', 'اطلاعات مالی فاکتور تغییر کرده است. فرم را دوباره باز کنید و پس از بررسی مبالغ تازه ذخیره کنید.');
         }
         $document_number = (int) $locked->document_number;
         $number_suffix = absint($locked->number_suffix ?? 0);
@@ -1250,8 +1266,9 @@ function zigurat_invoice_save($data)
         $wpdb->query('ROLLBACK');
         return new WP_Error('database', 'ذخیره فاکتور انجام نشد.');
     }
-    if ($existing) {
-        $wpdb->delete($items_table, array('invoice_id'=>$invoice_id), array('%d'));
+    if ($existing && $wpdb->delete($items_table, array('invoice_id'=>$invoice_id), array('%d')) === false) {
+        $wpdb->query('ROLLBACK');
+        return new WP_Error('database', 'جایگزینی ردیف‌های فاکتور انجام نشد.');
     }
     foreach ($items as $index => $item) {
         $inserted = $wpdb->insert($items_table, array(
@@ -1275,7 +1292,10 @@ function zigurat_invoice_save($data)
             return new WP_Error('database', 'وضعیت تسویه فاکتور ذخیره نشد.');
         }
     }
-    $wpdb->query('COMMIT');
+    if ($wpdb->query('COMMIT') === false) {
+        $wpdb->query('ROLLBACK');
+        return new WP_Error('database', 'ثبت نهایی فاکتور انجام نشد.');
+    }
     $saved_invoice = zigurat_invoice_get($invoice_id);
     if ($saved_invoice) {
         /**

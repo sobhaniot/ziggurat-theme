@@ -85,7 +85,10 @@ $location_url = zigurat_get_contact_location_url($contact_details);
                         <label for="contact-name">نام و نام خانوادگی *</label>
                         <input id="contact-name" name="name" type="text" required>
                         <label for="contact-phone">شماره تماس *</label>
-                        <input id="contact-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
+                        <input id="contact-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" pattern="<?php echo esc_attr(zigurat_consultation_phone_pattern()); ?>" title="شماره تماس را با ۷ تا ۱۵ رقم وارد کنید." required<?php if ($contact_status === 'invalid-phone') echo ' autofocus aria-invalid="true" aria-describedby="contact-phone-error"'; ?>>
+                        <?php if ($contact_status === 'invalid-phone') : ?>
+                            <p id="contact-phone-error" class="contact-notice error" role="alert">شماره تماس را با ۷ تا ۱۵ رقم وارد کنید؛ برای نمونه ۰۹۱۲۳۴۵۶۷۸۹.</p>
+                        <?php endif; ?>
                         <label for="consultation-field">زمینه مشاوره *</label>
                         <select id="consultation-field" name="consultation_field" required>
                             <option value="">انتخاب کنید</option>

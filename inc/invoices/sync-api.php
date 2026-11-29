@@ -140,8 +140,12 @@ function zigurat_invoice_sync_update_invoice(WP_REST_Request $request)
     global $wpdb;
 
     $invoice_id = absint($request['id']);
-    $invoice = zigurat_invoice_get($invoice_id);
+    if ($wpdb->query('START TRANSACTION') === false) {
+        return new WP_Error('zigurat_sync_database_error', 'شروع همگام‌سازی فاکتور انجام نشد.', array('status' => 500));
+    }
+    $invoice = zigurat_invoice_get($invoice_id, true);
     if (!$invoice || $invoice->document_type !== 'invoice' || $invoice->status !== 'issued') {
+        $wpdb->query('ROLLBACK');
         return new WP_Error(
             'zigurat_sync_invoice_not_found',
             'فاکتور قطعی پیدا نشد.',
@@ -153,6 +157,7 @@ function zigurat_invoice_sync_update_invoice(WP_REST_Request $request)
     $net_after_deductions = zigurat_invoice_money($request->get_param('net_after_deductions'));
     $paid_amount = zigurat_invoice_money($request->get_param('paid_amount'));
     if ($net_after_deductions > $grand_total) {
+        $wpdb->query('ROLLBACK');
         return new WP_Error(
             'zigurat_sync_invalid_net_amount',
             'مبلغ پس از کسورات نمی‌تواند بیشتر از مبلغ کل فاکتور باشد.',
@@ -187,7 +192,8 @@ function zigurat_invoice_sync_update_invoice(WP_REST_Request $request)
         array('id' => $invoice_id),
     );
 
-    if ($updated === false) {
+    if ($updated === false || $wpdb->query('COMMIT') === false) {
+        $wpdb->query('ROLLBACK');
         return new WP_Error(
             'zigurat_sync_database_error',
             'اطلاعات کسورات و پرداخت در سایت ذخیره نشد.',

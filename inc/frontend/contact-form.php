@@ -16,6 +16,11 @@ function zigurat_consultation_fields()
     );
 }
 
+function zigurat_consultation_phone_pattern()
+{
+    return '\+?(?:[ \(\)\-]*[0-9۰-۹٠-٩]){7,15}[ \(\)\-]*';
+}
+
 function zigurat_handle_contact_form()
 {
     if (
@@ -51,13 +56,16 @@ function zigurat_handle_contact_form()
     }
 
     $name = sanitize_text_field(wp_unslash($_POST['name'] ?? ''));
-    $phone = sanitize_text_field(wp_unslash($_POST['phone'] ?? ''));
+    $phone = isset($_POST['phone']) && is_string($_POST['phone']) ? trim(wp_unslash($_POST['phone'])) : '';
     $email = sanitize_email(wp_unslash($_POST['email'] ?? ''));
     $message = sanitize_textarea_field(wp_unslash($_POST['message'] ?? ''));
     $consultation_field = sanitize_key(wp_unslash($_POST['consultation_field'] ?? ''));
     $consultation_fields = zigurat_consultation_fields();
 
-    if (!$name || !$phone || !isset($consultation_fields[$consultation_field])) {
+    if (!preg_match('/\A' . zigurat_consultation_phone_pattern() . '\z/u', $phone)) {
+        $redirect_with_status('invalid-phone');
+    }
+    if (!$name || !isset($consultation_fields[$consultation_field])) {
         $redirect_with_status('invalid');
     }
 

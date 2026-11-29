@@ -271,7 +271,7 @@ function zigurat_inventory_adjust_stock($action, $data)
     $transaction_id = (int) $wpdb->insert_id;
     $wpdb->query('COMMIT');
     if (function_exists('zigurat_activity_log')) {
-        $activity_action = array('in'=>'ورود', 'out'=>'خروج', 'add'=>'ورود', 'remove'=>'خروج')[$action] ?? 'تغییر موجودی';
+        $activity_action = $action === 'add' ? 'ورود' : 'خروج';
         zigurat_activity_log('گردش انبار «'.$item_name.'»: '.$activity_action.' به مقدار '.$quantity.' ثبت شد.');
     }
     return array('transaction_id' => $transaction_id, 'quantity_before' => $before, 'quantity_after' => $after);

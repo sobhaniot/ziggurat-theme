@@ -1098,6 +1098,8 @@ function zigurat_flexi_bracing_iron_types()
 function zigurat_get_flexi_last_values()
 {
     $defaults = array(
+        'length_cm'          => 0,
+        'width_cm'           => 0,
         'iron_type'          => '25x25',
         'iron_branch_weight' => 9,
         'bracing_iron_type'          => '40x40',
@@ -1139,7 +1141,10 @@ function zigurat_save_flexi_last_values($data)
     if (!isset($bracing_types[$bracing_iron_type])) {
         $bracing_iron_type = 'custom';
     }
+    $previous = zigurat_get_flexi_last_values();
     $values = array(
+        'length_cm'          => zigurat_pricing_decimal($data['length_cm'] ?? $previous['length_cm']),
+        'width_cm'           => zigurat_pricing_decimal($data['width_cm'] ?? $previous['width_cm']),
         'iron_type'          => $iron_type,
         'iron_branch_weight' => min(200, zigurat_pricing_decimal($data['iron_branch_weight'] ?? $types[$iron_type]['branch_weight'])),
         'bracing_iron_type'          => $bracing_iron_type,

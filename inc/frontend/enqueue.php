@@ -117,6 +117,9 @@ function zigurat_enqueue_assets()
         if ($manager_section === 'pricing') {
             zigurat_enqueue_theme_style('invoice');
             zigurat_enqueue_theme_script('pricing-calculator');
+            wp_localize_script('zigurat-pricing-calculator', 'ziguratCompositePrintConfig', array(
+                'fontUrl' => get_template_directory_uri() . '/assets/fonts/Tanha-FD.woff2',
+            ));
             zigurat_enqueue_theme_script('invoice-calculator');
         }
         if ($manager_section === 'letters') {

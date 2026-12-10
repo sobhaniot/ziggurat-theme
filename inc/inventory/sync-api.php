@@ -229,9 +229,26 @@ function zigurat_inventory_sync_from_excel(WP_REST_Request $request)
     }
     foreach ($movements as $row) {
         $existing = $wpdb->get_row($wpdb->prepare(
-            "SELECT id, source_hash, reversed_by_transaction_id FROM {$transactions_table} WHERE source_key = %s LIMIT 1 FOR UPDATE",
+            "SELECT t.*, i.product_id FROM {$transactions_table} t LEFT JOIN {$inventory_table} i ON i.id = t.inventory_id WHERE t.source_key = %s LIMIT 1 FOR UPDATE",
             $row['source_key']
         ));
+        if ($existing && (int) ($row['identity_version'] ?? 0) === 2) {
+            $same = (int) $existing->product_id === (int) $row['product_id']
+                && $existing->action === $row['action']
+                && abs((float) $existing->quantity - (float) $row['quantity']) < 0.00001
+                && zigurat_inventory_normalize_project_name($existing->project_name) === zigurat_inventory_normalize_project_name($row['project_name'] ?? '');
+            if (!empty($row['identity_migration']) && !$same) {
+                $wpdb->query('ROLLBACK');
+                return new WP_Error('inventory_identity_ambiguous', 'ردیف فعلی با سند قدیمی همخوان نیست؛ برای جلوگیری از ابطال اشتباه، تطبیق اولیه شناسه ثابت باید بررسی شود.', array('status' => 409));
+            }
+            if ($same) {
+                // A new hash format or a moved row is not a stock correction.
+                $existing->source_hash = $row['source_hash'];
+            }
+        } elseif ($existing && !hash_equals((string) $existing->source_hash, (string) $row['source_hash'])) {
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('inventory_client_upgrade', 'برای اصلاح اسناد، نسخه جدید نرم‌افزار با شناسه ثابت ردیف لازم است.', array('status' => 409));
+        }
         if ($existing && empty($existing->reversed_by_transaction_id)
             && !hash_equals((string) $existing->source_hash, (string) $row['source_hash'])) {
             $reversal = zigurat_inventory_reverse_transaction_internal(

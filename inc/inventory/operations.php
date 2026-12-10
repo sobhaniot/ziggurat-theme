@@ -28,7 +28,8 @@ function zigurat_inventory_format_quantity($value)
 {
     $value = round((float) $value, 1);
     $decimals = abs($value - round($value)) < 0.00001 ? 0 : 1;
-    return number_format_i18n($value, $decimals);
+    $formatted = number_format_i18n($value, $decimals);
+    return $decimals ? preg_replace('/[^\p{N}](?=\p{N}$)/u', '/', $formatted) : $formatted;
 }
 
 function zigurat_inventory_gregorian_to_jalali($gy, $gm, $gd)
@@ -444,6 +445,13 @@ function zigurat_get_inventory_items($args = array())
     return array('items' => $wpdb->get_results($wpdb->prepare($data_sql, array_merge($values, array($per_page, $offset)))), 'total' => $total, 'pages' => max(1, (int) ceil($total / $per_page)), 'page' => $page);
 }
 
+function zigurat_inventory_transaction_project_names()
+{
+    global $wpdb;
+    $table = zigurat_inventory_transactions_table_name();
+    return $wpdb->get_col("SELECT DISTINCT project_name FROM {$table} WHERE action = 'subtract' AND project_name <> '' ORDER BY project_name ASC");
+}
+
 function zigurat_get_inventory_transactions($args = array())
 {
     global $wpdb;
@@ -451,7 +459,17 @@ function zigurat_get_inventory_transactions($args = array())
     $args = wp_parse_args($args, array('action' => '', 'project_id' => 0, 'project_name' => '', 'item_category' => '', 'item_name' => '', 'page' => 1, 'per_page' => 50));
     $where = array('1=1'); $values = array();
     if (in_array($args['action'], array('add', 'subtract'), true)) { $where[] = 'action = %s'; $values[] = $args['action']; }
-    if ($args['project_id']) { $where[] = '(project_id = %d OR project_name = %s)'; $values[] = absint($args['project_id']); $values[] = $args['project_name']; }
+    if ($args['project_id'] && $args['project_name'] !== '') {
+        $where[] = '(project_id = %d OR project_name = %s)';
+        $values[] = absint($args['project_id']);
+        $values[] = $args['project_name'];
+    } elseif ($args['project_id']) {
+        $where[] = 'project_id = %d';
+        $values[] = absint($args['project_id']);
+    } elseif ($args['project_name'] !== '') {
+        $where[] = 'project_name = %s';
+        $values[] = $args['project_name'];
+    }
     if ($args['item_category'] !== '') { $where[] = 'item_category = %s'; $values[] = $args['item_category']; }
     if ($args['item_name'] !== '') { $where[] = 'item_name = %s'; $values[] = $args['item_name']; }
     $where_sql = implode(' AND ', $where);

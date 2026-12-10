@@ -370,6 +370,7 @@
     form.elements.client.value = project ? project.client : '';
     form.elements.phone.value = project ? project.phone : '';
     form.elements.address.value = project ? (project.address || '') : '';
+    if (form.elements.location_url) form.elements.location_url.value = project ? (project.location_url || '') : '';
     form.elements.execution_site.value = project ? (project.execution_site || '') : '';
     form.elements.stage.value = project ? project.stage : 'lead';
     form.elements.followup.value = project ? project.followup : '';

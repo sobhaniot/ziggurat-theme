@@ -398,7 +398,7 @@
       var menu = control.querySelector('[data-status-menu]');
       var options = control.querySelectorAll('[data-status-option]');
       var form = control.querySelector('[data-status-quick-form]');
-      if (!toggle || !menu || !options.length || !form) return;
+      if (!toggle || !menu) return;
       toggle.addEventListener('click', function () {
         var open = menu.hidden;
         closeStatusQuickMenus();
@@ -412,6 +412,7 @@
           toggle.setAttribute('aria-expanded', 'true');
         }
       });
+      if (!form) return;
       options.forEach(function (option) {
         option.addEventListener('click', function () {
           if (option.disabled) return;
@@ -450,6 +451,13 @@
     closeStatusQuickMenus();
   });
   window.addEventListener('resize', closeStatusQuickMenus);
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    var control = event.target.closest('[data-status-quick].is-menu-open');
+    if (!control) return;
+    closeStatusQuickMenus();
+    control.querySelector('[data-status-menu-toggle]').focus();
+  });
 
   function setupInvoiceRowSelection(root) {
     var scope = root || document;

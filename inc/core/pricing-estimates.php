@@ -39,7 +39,7 @@ function zigurat_get_pricing_estimate_page($page = 1, $per_page = 10, $search = 
     $page = max(1, absint($page));
     $per_page = max(5, min(50, absint($per_page)));
     $search = sanitize_text_field((string) $search);
-    $calculator_type = in_array($calculator_type, array('letters','composite'), true) ? $calculator_type : 'letters';
+    $calculator_type = in_array($calculator_type, array('letters','composite','flexi'), true) ? $calculator_type : 'letters';
     $query = new WP_Query(array(
         'post_type' => 'zig_price_estimate',
         'post_status' => 'private',
@@ -80,7 +80,7 @@ function zigurat_get_pricing_estimate_page($page = 1, $per_page = 10, $search = 
                     ? (int) round($final_price / $visible_area) : 0;
             }
         }
-        if ($perimeter_m <= 0 || $unit_price <= 0) {
+        if ($calculator_type !== 'flexi' && ($perimeter_m <= 0 || $unit_price <= 0)) {
             $snapshot = is_array($snapshot) ? $snapshot : zigurat_get_pricing_estimate_snapshot($post->ID);
             if (is_array($snapshot)) {
                 $perimeter_m = (float) ($snapshot['analysis']['rounded_perimeter_m'] ?? $snapshot['breakdown']['rounded_perimeter_m'] ?? 0);
@@ -483,6 +483,39 @@ function zigurat_get_pricing_estimate_snapshot($estimate_id)
     return $snapshot;
 }
 
+function zigurat_sanitize_flexi_estimate_snapshot($snapshot)
+{
+    $raw_inputs = is_array($snapshot['inputs'] ?? null) ? $snapshot['inputs'] : array();
+    $raw_rates = is_array($snapshot['rates'] ?? null) ? $snapshot['rates'] : array();
+    $inputs = array();
+    foreach (array('length', 'width') as $key) {
+        $dimension = $raw_inputs[$key] ?? null;
+        if (!is_numeric($dimension) || !is_finite((float) $dimension) || $dimension <= 0 || $dimension > 100000) {
+            return new WP_Error('invalid_dimensions', 'ابعاد فلکسی برای ذخیره معتبر نیست.');
+        }
+    }
+    foreach (array('length', 'width', 'flex_margin_cm', 'iron_branch_weight', 'bracing_iron_length', 'bracing_iron_branch_weight', 'profit_percent', 'insurance_percent', 'tax_percent') as $key) {
+        $inputs[$key] = zigurat_pricing_estimate_number($raw_inputs[$key] ?? 0, 1000000);
+    }
+    foreach (array('iron_type' => zigurat_flexi_iron_types(), 'bracing_iron_type' => zigurat_flexi_bracing_iron_types()) as $key => $types) {
+        $type = sanitize_key((string) ($raw_inputs[$key] ?? ''));
+        $inputs[$key] = isset($types[$type]) ? $type : 'custom';
+    }
+    $inputs['freight'] = zigurat_pricing_estimate_number($raw_inputs['freight'] ?? 0, 1000000000000);
+
+    $rates = array();
+    foreach (array('flex_rate', 'separator_rate', 'core_branch_rate', 'tape_rate', 'clip_rate', 'cover_branch_rate', 'installer_rate', 'iron_price_per_kg') as $key) {
+        $rates[$key] = (int) zigurat_pricing_estimate_number($raw_rates[$key] ?? 0, 1000000000);
+    }
+    $rates['roll_widths'] = zigurat_flexi_roll_widths_text(substr((string) ($raw_rates['roll_widths'] ?? ''), 0, 300));
+    $dimensions_in_meters = array_merge($inputs, array('length' => $inputs['length'] / 100, 'width' => $inputs['width'] / 100));
+    $results = zigurat_calculate_flexi_price($dimensions_in_meters, $rates);
+    if (is_wp_error($results)) {
+        return $results;
+    }
+    return array('calculator_type' => 'flexi', 'inputs' => $inputs, 'rates' => $rates, 'results' => $results);
+}
+
 function zigurat_ajax_save_pricing_estimate()
 {
     check_ajax_referer('zigurat_pricing_estimates', 'nonce');
@@ -494,21 +527,26 @@ function zigurat_ajax_save_pricing_estimate()
         wp_send_json_error(array('message' => 'نام پروژه را وارد کنید.'), 400);
     }
     $decoded = json_decode(wp_unslash((string) ($_POST['snapshot'] ?? '')), true);
-    $calculator_type = is_array($decoded) && ($decoded['calculator_type'] ?? '') === 'composite' ? 'composite' : 'letters';
-    $snapshot = $calculator_type === 'composite'
-        ? zigurat_sanitize_composite_estimate_snapshot($decoded)
-        : zigurat_sanitize_letter_estimate_snapshot($decoded);
+    $calculator_type = $decoded['calculator_type'] ?? 'letters';
+    if ($calculator_type === 'flexi') {
+        $snapshot = zigurat_sanitize_flexi_estimate_snapshot($decoded);
+    } elseif ($calculator_type === 'composite') {
+        $snapshot = zigurat_sanitize_composite_estimate_snapshot($decoded);
+    } else {
+        $calculator_type = 'letters';
+        $snapshot = zigurat_sanitize_letter_estimate_snapshot($decoded);
+    }
     if (is_wp_error($snapshot)) {
         wp_send_json_error(array('message' => $snapshot->get_error_message()), 400);
     }
     $estimate_id = absint($_POST['estimate_id'] ?? 0);
     if ($estimate_id) {
         $existing = get_post($estimate_id);
-        if (!$existing || $existing->post_type !== 'zig_price_estimate') {
+        if (!$existing || $existing->post_type !== 'zig_price_estimate' || $existing->post_status !== 'private') {
             wp_send_json_error(array('message' => 'رکورد موردنظر پیدا نشد.'), 404);
         }
         $existing_type = (string) get_post_meta($estimate_id, '_zigurat_pricing_type', true);
-        if ($existing_type !== '' && $existing_type !== $calculator_type) {
+        if (($existing_type !== '' || $calculator_type === 'flexi') && $existing_type !== $calculator_type) {
             wp_send_json_error(array('message' => 'نوع برآورد ذخیره‌شده با این محاسبه‌گر یکسان نیست.'), 400);
         }
     }
@@ -528,12 +566,14 @@ function zigurat_ajax_save_pricing_estimate()
         wp_send_json_error(array('message' => $result->get_error_message()), 500);
     }
     update_post_meta($result, '_zigurat_pricing_type', $calculator_type);
-    $final_price = $calculator_type === 'composite'
+    $final_price = $calculator_type !== 'letters'
         ? (float) ($snapshot['results']['final_price'] ?? 0)
         : (float) ($snapshot['breakdown']['final'] ?? 0);
-    $measure = $calculator_type === 'composite'
-        ? (float) ($snapshot['results']['visible_area'] ?? 0)
-        : (float) ($snapshot['analysis']['rounded_perimeter_m'] ?? $snapshot['breakdown']['rounded_perimeter_m'] ?? 0);
+    $measure = $calculator_type === 'flexi'
+        ? (float) $snapshot['results']['area']
+        : ($calculator_type === 'composite'
+            ? (float) ($snapshot['results']['visible_area'] ?? 0)
+            : (float) ($snapshot['analysis']['rounded_perimeter_m'] ?? $snapshot['breakdown']['rounded_perimeter_m'] ?? 0));
     update_post_meta($result, '_zigurat_pricing_final', (int) round($final_price));
     update_post_meta($result, '_zigurat_pricing_perimeter', $measure);
     update_post_meta($result, '_zigurat_pricing_unit_price', $measure > 0 ? (int) round($final_price / $measure) : 0);

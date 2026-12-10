@@ -1,11 +1,22 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
+function ziggurat_handoff_tehran_datetime($value) {
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $value, wp_timezone());
+    if (!$date) return 'ثبت نشده';
+    $date = $date->setTimezone(new DateTimeZone('Asia/Tehran'));
+    if (function_exists('zigurat_inventory_gregorian_to_jalali')) {
+        $jalali = zigurat_inventory_gregorian_to_jalali((int) $date->format('Y'), (int) $date->format('m'), (int) $date->format('d'));
+        return sprintf('%04d/%02d/%02d %s', $jalali[0], $jalali[1], $jalali[2], $date->format('H:i'));
+    }
+    return $date->format('Y/m/d H:i');
+}
+
 function ziggurat_handoff_completion_date($id) {
     $latest = '';
     foreach ((array) get_post_meta($id, '_zigurat_work_project_history', true) as $entry) {
         if (!is_array($entry) || ($entry['from'] ?? '') !== 'production'
-            || !in_array($entry['to'] ?? '', ['lead', 'proforma', 'approval', 'delivery', 'payment'], true)) continue;
+            || ($entry['to'] ?? '') !== 'delivery') continue;
         $time = (string) ($entry['time'] ?? '');
         if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $time) && $time > $latest) $latest = $time;
     }
@@ -13,8 +24,7 @@ function ziggurat_handoff_completion_date($id) {
     if ($saved > $latest) $latest = $saved;
     if ($latest === '') return 'ثبت نشده';
     update_post_meta($id, '_ziggurat_last_completion_at', $latest);
-    return function_exists('zigurat_inventory_format_jalali_datetime')
-        ? zigurat_inventory_format_jalali_datetime($latest) : $latest;
+    return ziggurat_handoff_tehran_datetime($latest);
 }
 
 function ziggurat_handoff_production_date($id) {
@@ -26,8 +36,7 @@ function ziggurat_handoff_production_date($id) {
     }
     if ($first === '') return 'ثبت نشده';
     update_post_meta($id, '_ziggurat_first_production_at', $first);
-    return function_exists('zigurat_inventory_format_jalali_datetime')
-        ? zigurat_inventory_format_jalali_datetime($first) : $first;
+    return ziggurat_handoff_tehran_datetime($first);
 }
 
 add_action('updated_post_meta', static function ($meta_id, $id, $key, $value) {
@@ -60,7 +69,7 @@ function ziggurat_browser_render_key($project, $name, $person_photo_identity = '
     return hash('sha256', wp_json_encode([
         $project['id'], $project['title'], $project['notes'], $name, $person_photo_identity,
         get_post_meta($project['id'], '_zigurat_work_project_photo', true),
-        ziggurat_installer_handoff_fields($project), 'layout-1.13',
+        ziggurat_installer_handoff_fields($project), 'layout-1.14.6',
     ]));
 }
 

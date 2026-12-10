@@ -216,6 +216,7 @@ $stage_classes = array(
                     <label>نام محل اجرا / مشتری نهایی<input type="text" name="execution_site" maxlength="180" placeholder="مثلاً شعبه اندرزگو"></label>
                     <label>شماره تماس محل اجرا<input type="tel" name="phone" maxlength="50" dir="ltr"></label>
                     <label class="is-wide">آدرس محل اجرا<textarea name="address" rows="2" maxlength="1000" placeholder="آدرس محل اجرای پروژه"></textarea></label>
+                    <label class="is-wide">لینک موقعیت محل اجرا<input type="url" name="location_url" dir="ltr" maxlength="2000" placeholder="https://…"><small>لینک نشان، بلد یا گوگل‌مپ؛ در پیام مجری ارسال می‌شود.</small></label>
                     <label>مرحله پروژه<select name="stage"><?php foreach ($stages as $key => $label): ?><option value="<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label>
                     <label>پیگیری بعدی (شمسی)<span class="manager-crm-datetime"><input type="text" name="followup" inputmode="none" dir="ltr" placeholder="انتخاب تاریخ و ساعت" data-crm-datetime readonly autocomplete="off"><button type="button" data-crm-datetime-open aria-label="انتخاب تاریخ و ساعت پیگیری"><?php get_template_part('template-parts/followup-calendar-icon'); ?></button></span></label>
                 <?php get_template_part('template-parts/followup-repeat-toggle'); ?>

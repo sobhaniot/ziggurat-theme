@@ -148,6 +148,9 @@
     var stage = document.createElement('div');
     stage.className = 'invoice-pdf-stage';
     stage.setAttribute('aria-hidden', 'true');
+    // Cancel browser/OS pixel scaling only inside the export layout. This keeps
+    // border rounding and pagination at one physical pixel per CSS pixel.
+    stage.style.zoom = String(1 / (window.devicePixelRatio || 1));
     document.body.appendChild(stage);
     var prepared = clone(source);
     prepared.querySelectorAll('.invoice-stamp-image,.invoice-first-page-stamp').forEach(function (element) { element.remove(); });
@@ -327,6 +330,8 @@
   async function vectorPage(pdf, page, element, font, metrics, bidi, images) {
     var origin = element.getBoundingClientRect();
     var scale = 72 / 96;
+    // DOM rectangles include the export zoom; font/border styles do not.
+    var geometryScale = page.getWidth() / origin.width;
     var height = page.getHeight();
     page.setFont(font);
     var fontKey = page.node.newFontDictionary(font.name, font.ref);
@@ -362,7 +367,7 @@
       return { rgb: PDFLib.rgb((parts[0] || 0) / 255, (parts[1] || 0) / 255, (parts[2] || 0) / 255), alpha: parts.length > 3 ? parts[3] : 1 };
     }
     function box(rect) {
-      return { x: (rect.left - origin.left) * scale, y: height - (rect.bottom - origin.top) * scale, width: rect.width * scale, height: rect.height * scale };
+      return { x: (rect.left - origin.left) * geometryScale, y: height - (rect.bottom - origin.top) * geometryScale, width: rect.width * geometryScale, height: rect.height * geometryScale };
     }
     var elements = [element].concat(Array.from(element.querySelectorAll('*'))).filter(function (el) {
       var style = getComputedStyle(el);
@@ -383,7 +388,9 @@
         var stroke = color(style['border' + side + 'Color']);
         if (!width || !stroke.alpha || style['border' + side + 'Style'] === 'none') return;
         var horizontal = side === 'Top' || side === 'Bottom';
-        var inset = width > scale ? width / 2 : 0;
+        // Collapsed table cells share the same border center at every browser scale.
+        var collapsedCell = el.matches('td,th') && getComputedStyle(el.closest('table')).borderCollapse === 'collapse';
+        var inset = !collapsedCell && width > scale ? width / 2 : 0;
         var x = rect.x + (side === 'Right' ? rect.width - inset : side === 'Left' ? inset : 0);
         var y = rect.y + (side === 'Top' ? rect.height - inset : side === 'Bottom' ? inset : 0);
         page.drawLine({ start: { x: x, y: y }, end: { x: x + (horizontal ? rect.width : 0), y: y + (horizontal ? 0 : rect.height) }, thickness: width, color: stroke.rgb, opacity: stroke.alpha });
@@ -428,7 +435,9 @@
       var runs = measuredTextRuns(text, levels, function (offset) {
         range.setStart(node, offset);
         range.setEnd(node, offset + 1);
-        return range.getBoundingClientRect();
+        var rect = range.getBoundingClientRect();
+        // Compare line positions in unscaled layout coordinates.
+        return { top: rect.top * geometryScale / scale, width: rect.width, height: rect.height };
       });
       runs.forEach(function (run) {
         while (run.start < run.end && /\s/.test(text[run.start])) run.start++;
@@ -503,8 +512,9 @@
         if (stampImage) {
           var pageBox = entry.element.getBoundingClientRect();
           var sellerBox = entry.footer.querySelector('.invoice-signature--seller').getBoundingClientRect();
-          var xMm = (sellerBox.left - pageBox.left + sellerBox.width * stamp.x / 100) / PX - stamp.width / 2;
-          var yMm = (pageBox.bottom - sellerBox.bottom) / PX + stamp.bottom;
+          var pixelsPerMm = pageBox.width / layout.width;
+          var xMm = (sellerBox.left - pageBox.left + sellerBox.width * stamp.x / 100) / pixelsPerMm - stamp.width / 2;
+          var yMm = (pageBox.bottom - sellerBox.bottom) / pixelsPerMm + stamp.bottom;
           // Add exactly one shared stamp XObject to each finalized PDF page.
           page.drawImage(stampImage, { x: xMm * PT, y: yMm * PT, width: stamp.width * PT, height: stamp.height * PT });
         }

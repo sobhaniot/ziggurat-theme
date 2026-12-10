@@ -843,6 +843,11 @@
 .manager-pricing-basis-control select { width: auto; max-width: 112px; height: 29px !important; min-height: 29px !important; padding: 2px 7px; border: 1px solid #aeb8b0; border-radius: 6px; background: rgba(255,255,255,.88); color: #443713; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
 .manager-pricing-basis-control select:focus { border-color: #8e742d; outline: 2px solid rgba(142,116,45,.18); }
 .manager-pricing-result--flexi strong { max-width: 66%; line-height: 1.75; }
+.manager-flexi-frame { grid-column: 1 / -1; margin: 0; padding: 14px; border-block-end: 1px solid #e5e0d6; background: #faf8f2; text-align: center; }
+.manager-flexi-frame[hidden] { display: none; }
+.manager-flexi-frame figcaption { margin-block-end: 10px; font-weight: 700; }
+.manager-flexi-frame p { margin: 5px 0 0; }
+.manager-flexi-frame__outline { box-sizing: border-box; width: min(100%, 520px, var(--frame-width)); aspect-ratio: var(--frame-ratio); margin-inline: auto; border: 3px solid #44382a; background-color: #fff; background-origin: padding-box; background-repeat: repeat; }
 .manager-pricing-result .manager-pricing-result__final { grid-column: 1 / -1; min-height: 76px; border: 0; background: linear-gradient(135deg, #1b1b1b, #322917); color: #fff; }
 .manager-pricing-result__final span { color: #e0c477; font-size: 16px; }
 .manager-pricing-result__final strong { display: block; color: #fff; font-size: clamp(24px, 4vw, 34px); white-space: nowrap; }
@@ -1113,17 +1118,28 @@
 .manager-pricing-estimates button:disabled { opacity: .55; cursor: wait; transform: none; }
 .manager-pricing-estimate-editor [data-letter-estimate-new],
 .manager-pricing-estimates__actions button:last-child { border-color: #cfc7b8; background: #fff; color: #4e442f; }
-.manager-pricing-estimate-editor button[data-composite-estimate-save] { border-color: #a87819; background: #c99b39; color: #17130b; }
+.manager-pricing-estimate-editor button[data-composite-estimate-save],
+.manager-pricing-estimate-editor button[data-flexi-estimate-save] { border-color: #a87819; background: #c99b39; color: #17130b; }
 .manager-pricing-estimate-editor button[data-composite-estimate-print-customer],
+.manager-pricing-estimate-editor button[data-flexi-print="customer"],
+.manager-pricing-estimates__actions button[data-flexi-record-action="customer"],
 .manager-pricing-estimates__actions button[data-composite-estimate-print-customer-saved] { border-color: #236f8c; background: #3188a8; color: #fff; }
 .manager-pricing-estimate-editor button[data-composite-estimate-print],
+.manager-pricing-estimate-editor button[data-flexi-print="internal"],
+.manager-pricing-estimates__actions button[data-flexi-record-action="internal"],
 .manager-pricing-estimates__actions button[data-composite-estimate-print-saved] { border-color: #252b32; background: #303740; color: #fff; }
-.manager-pricing-estimate-editor button[data-composite-estimate-save]:hover { border-color: #8b6112; background: #a97819; color: #fff; }
+.manager-pricing-estimate-editor button[data-composite-estimate-save]:hover,
+.manager-pricing-estimate-editor button[data-flexi-estimate-save]:hover { border-color: #8b6112; background: #a97819; color: #fff; }
 .manager-pricing-estimate-editor button[data-composite-estimate-print-customer]:hover,
+.manager-pricing-estimate-editor button[data-flexi-print="customer"]:hover,
+.manager-pricing-estimates__actions button[data-flexi-record-action="customer"]:hover,
 .manager-pricing-estimates__actions button[data-composite-estimate-print-customer-saved]:hover { border-color: #1b5b72; background: #246d88; color: #fff; }
 .manager-pricing-estimate-editor button[data-composite-estimate-print]:hover,
+.manager-pricing-estimate-editor button[data-flexi-print="internal"]:hover,
+.manager-pricing-estimates__actions button[data-flexi-record-action="internal"]:hover,
 .manager-pricing-estimates__actions button[data-composite-estimate-print-saved]:hover { border-color: #11151a; background: #171c22; color: #fff; }
-.manager-pricing-estimate-editor [data-composite-estimate-new] { border-color: #cfc7b8; background: #fff; color: #4e442f; }
+.manager-pricing-estimate-editor [data-composite-estimate-new],
+.manager-pricing-estimate-editor [data-flexi-estimate-new] { border-color: #cfc7b8; background: #fff; color: #4e442f; }
 .manager-pricing-estimate-editor [data-composite-estimate-status] { grid-column: 1/-1; min-height: 20px; margin: 0; color: #746b5b; }
 .manager-pricing-estimate-editor [data-composite-estimate-status].is-success { color: #237247; }
 .manager-pricing-estimate-editor [data-composite-estimate-status].is-error { color: #a32626; }

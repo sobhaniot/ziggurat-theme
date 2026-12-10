@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Ziggurat Rubika Project Notices
- * Version: 1.13.4
+ * Version: 1.15.0
  */
 if (!defined('ABSPATH')) exit;
 require_once __DIR__ . '/handoff-image.php';
@@ -10,6 +10,7 @@ require_once __DIR__ . '/statement-requests.php';
 require_once __DIR__ . '/group-discovery.php';
 require_once __DIR__ . '/group-introductions.php';
 require_once __DIR__ . '/diagnostics.php';
+require_once __DIR__ . '/manual-notices.php';
 
 add_action('wp_enqueue_scripts', function () {
     if (!function_exists('zigurat_is_manager') || !zigurat_is_manager()
@@ -95,6 +96,7 @@ function ziggurat_queue_provider_notice($id, $kind, $only_partner, $day, $provid
     if (!ziggurat_bot_token($provider)) return;
     $project = zigurat_workflow_project_record($id);
     if (!$project) return;
+    if (in_array($kind, ['created', 'saved', 'started'], true) && ($project['stage'] ?? '') !== 'production') return;
     $groups = (array) get_option(ziggurat_bot_group_option($provider), []);
     $destinations = [];
     $closed = $kind === 'daily' ? (array) get_post_meta($id, '_zigurat_work_project_closed_partners', true) : [];
@@ -174,27 +176,19 @@ add_action('added_post_meta', function ($meta_id, $id, $key, $value) {
     }
 }, 10, 4);
 
-add_action('zigurat_workflow_project_edit_saved', function ($id) {
-    $GLOBALS['ziggurat_notice_saved'][$id] = true;
-});
-
 add_action('shutdown', function () {
     $created = $GLOBALS['ziggurat_notice_created'] ?? [];
-    $saved = $GLOBALS['ziggurat_notice_saved'] ?? [];
     foreach ($created as $id => $unused) ziggurat_queue_project_notice($id, 'created');
     foreach ($GLOBALS['ziggurat_notice_stage'] ?? [] as $id => $previous) {
         if (isset($created[$id])) continue;
         $current = get_post_meta($id, '_zigurat_work_project_stage', true);
         if ($current === $previous) continue;
-        if ($previous === 'production') {
+        if ($previous === 'production' && $current === 'delivery') {
             ziggurat_queue_project_notice($id, 'finished');
-            unset($saved[$id]);
         } elseif ($current === 'production') {
             ziggurat_queue_project_notice($id, 'started');
-            unset($saved[$id]);
         }
     }
-    foreach (array_diff_key($saved, $created) as $id => $unused) ziggurat_queue_project_notice($id, 'saved');
     foreach ($GLOBALS['ziggurat_notice_closed'] ?? [] as $id => $partners) {
         $closed = (array) get_post_meta($id, '_zigurat_work_project_closed_partners', true);
         foreach ($partners as $partner => $assignment) {
@@ -211,6 +205,25 @@ add_action('ziggurat_rubika_send_project', function ($id, $attempt, $group = nul
         return;
     }
     $project = zigurat_workflow_project_record($id);
+    $details = (array) get_post_meta($id, '_ziggurat_bot_notice_details', true);
+    $manual = !empty($details[$key]['manual']);
+    if (!$manual && in_array($kind, ['saved', 'company_saved'], true)) {
+        update_post_meta($id, $key, 'automatic_save_disabled');
+        return;
+    }
+    if (!$manual && in_array($kind, ['finished', 'company_finished'], true)
+        && $project && ($project['stage'] ?? '') !== 'delivery') {
+        update_post_meta($id, $key, 'stage_changed');
+        return;
+    }
+    if (in_array($kind, ['created', 'saved', 'started', 'company_started', 'company_saved'], true)
+        && $project && ($project['stage'] ?? '') !== 'production') {
+        $details = (array) get_post_meta($id, '_ziggurat_bot_notice_details', true);
+        if (empty($details[$key]['manual'])) {
+            update_post_meta($id, $key, 'stage_changed');
+            return;
+        }
+    }
     if ($kind === 'daily' && (!get_option('ziggurat_rubika_daily_enabled') || ($project['stage'] ?? '') !== 'production'
         || get_post_meta($id, '_zigurat_executor_reminder', true) !== 'daily'
         || $event !== 'daily-' . wp_date('Y-m-d', null, new DateTimeZone('Asia/Tehran')))) return;
@@ -297,11 +310,19 @@ add_action('ziggurat_rubika_send_project', function ($id, $attempt, $group = nul
         if ($kind === 'finished' || $kind === 'company_finished') $caption = 'پروژه «' . $project['title'] . '» خاتمه یافت.';
         if ($kind === 'company_started') $caption = 'اجرای پروژه «' . $project['title'] . '» شروع شد.';
         if ($kind === 'company_saved') $caption = 'برگهٔ اجرای پروژه «' . $project['title'] . '» به‌روزرسانی شد.';
+        if (!$company_notice) {
+            $location_url = (string) get_post_meta($id, '_zigurat_work_project_location_url', true);
+            if ($location_url !== '' && wp_http_validate_url($location_url)
+                && wp_parse_url($location_url, PHP_URL_SCHEME) === 'https') {
+                $caption = wp_html_excerpt($caption, 800);
+                $caption .= "\n\n📍 مسیریابی محل پروژه\n" . esc_url_raw($location_url, ['https']);
+            }
+        }
         $token = ziggurat_bot_token($provider);
         try {
             if ($provider === 'bale') {
                 $fields = ['chat_id'=>$group, 'from_chat_id'=>$group];
-                if ($caption !== '') $fields['caption'] = wp_html_excerpt($caption,1024);
+                if ($caption !== '') $fields['caption'] = wp_html_excerpt($caption,4096);
                 $response = ziggurat_bot_upload_image('https://tapi.bale.ai/bot'.$token.'/sendPhoto',$fields,$image,'photo');
             } else {
                 $base = 'https://botapi.rubika.ir/v3/'.rawurlencode($token).'/';

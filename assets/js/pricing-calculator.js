@@ -962,24 +962,7 @@
       return true;
     }
 
-    function compositeEstimateRequest(action, fields) {
-      var body = new FormData();
-      body.append('action', action);
-      body.append('nonce', form.dataset.estimatesNonce || '');
-      Object.keys(fields || {}).forEach(function (key) { body.append(key, fields[key]); });
-      return fetch(form.dataset.ajaxUrl, {
-        method: 'POST',
-        credentials: 'same-origin',
-        body: body
-      }).then(function (response) {
-        return response.json().then(function (payload) {
-          if (!response.ok || !payload.success) {
-            throw new Error(payload && payload.data && payload.data.message ? payload.data.message : 'عملیات انجام نشد.');
-          }
-          return payload.data;
-        });
-      });
-    }
+
 
     function compositeRateSnapshot() {
       return {
@@ -1083,11 +1066,7 @@
       form.scrollIntoView({behavior: 'smooth', block: 'start'});
     }
 
-    function escapeCompositeHtml(value) {
-      return String(value === undefined || value === null ? '' : value).replace(/[&<>'"]/g, function (character) {
-        return {'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character];
-      });
-    }
+
 
     function compositeLayoutPrintHtml(sheets, parts) {
       if (!Array.isArray(sheets) || !sheets.length) return '';
@@ -1102,7 +1081,7 @@
           var isRotated = typeof placement.rotated === 'boolean'
             ? placement.rotated
             : !!(sourcePart && Math.abs(Number(placement.width || 0) - Number(sourcePart.height || 0)) < 1 && Math.abs(Number(placement.height || 0) - Number(sourcePart.width || 0)) < 1);
-          return '<span class="piece is-' + escapeCompositeHtml(placement.type) + '" style="' + style + '"><b>' + escapeCompositeHtml(placement.label) + '</b><small>' + escapeCompositeHtml('طول ' + formatCentimeters(Number(placement.width || 0)) + ' × عرض ' + formatCentimeters(Number(placement.height || 0)) + ' سانتی‌متر') + '</small><i class="piece-orientation' + (isRotated ? ' is-rotated' : '') + '"><span>بالای تابلو</span><span class="piece-arrow">───➤</span></i></span>';
+          return '<span class="piece is-' + escapePricingHtml(placement.type) + '" style="' + style + '"><b>' + escapePricingHtml(placement.label) + '</b><small>' + escapePricingHtml('طول ' + formatCentimeters(Number(placement.width || 0)) + ' × عرض ' + formatCentimeters(Number(placement.height || 0)) + ' سانتی‌متر') + '</small><i class="piece-orientation' + (isRotated ? ' is-rotated' : '') + '"><span>بالای تابلو</span><span class="piece-arrow">───➤</span></i></span>';
         }).join('');
         return '<figure><figcaption>ورق ' + Number(index + 1).toLocaleString('fa-IR') + ' — طول ۳۲۰ × عرض ۱۲۵ سانتی‌متر</figcaption><div class="sheet">' + pieces + '</div></figure>';
       }).join('') + '</div></section>';
@@ -1110,7 +1089,7 @@
 
     function compositeOverviewPrintHtml(model) {
       var source = compositeOverviewDataUrl(model);
-      return source ? '<section class="overview-section"><h2>نمای یکپارچه قطعات تابلو</h2><img src="' + escapeCompositeHtml(source) + '" alt="نمای یکپارچه قطعات تابلو کامپوزیت"></section>' : '';
+      return source ? '<section class="overview-section"><h2>نمای یکپارچه قطعات تابلو</h2><img src="' + escapePricingHtml(source) + '" alt="نمای یکپارچه قطعات تابلو کامپوزیت"></section>' : '';
     }
 
     function compositeEstimatePrintHtml(projectName, snapshot, includePrices) {
@@ -1118,7 +1097,7 @@
       var rates = snapshot.rates || {};
       var results = snapshot.results || {};
       includePrices = includePrices !== false;
-      var safeTitle = escapeCompositeHtml(projectName || 'برآورد کامپوزیت');
+      var safeTitle = escapePricingHtml(projectName || 'برآورد کامپوزیت');
       var pricingVersion = Number(snapshot.version || 1);
       var costBases = snapshot.cost_bases || {};
       var basisText = function (basis) {
@@ -1156,26 +1135,30 @@
       ];
       var rowsHtml = rows.map(function (row) {
         var zeroRate = row[2] !== null && Number(row[2] || 0) === 0 && Number(row[3] || 0) === 0;
-        return '<tr' + (zeroRate ? ' class="zero-rate"' : '') + '><td>' + escapeCompositeHtml(row[0]) + '</td><td>' + escapeCompositeHtml(row[1]) + '</td><td>' + escapeCompositeHtml(row[2] === null ? '—' : formatMoney(Number(row[2] || 0))) + '</td><td>' + escapeCompositeHtml(formatMoney(Number(row[3] || 0))) + '</td></tr>';
+        return '<tr' + (zeroRate ? ' class="zero-rate"' : '') + '><td>' + escapePricingHtml(row[0]) + '</td><td>' + escapePricingHtml(row[1]) + '</td><td>' + escapePricingHtml(row[2] === null ? '—' : formatMoney(Number(row[2] || 0))) + '</td><td>' + escapePricingHtml(formatMoney(Number(row[3] || 0))) + '</td></tr>';
       }).join('');
       var consumptionHtml = '<section class="consumption"><h2>خلاصه مصرف کامپوزیت</h2><div>'
-        + '<span><b>' + escapeCompositeHtml(Number(results.sheet_count || 0).toLocaleString('fa-IR')) + '</b><small>ورق ۳۲۰×۱۲۵ سانتی‌متر</small></span>'
-        + '<span><b>' + escapeCompositeHtml(formatMeasure(Number(results.purchased_area || 0))) + '</b><small>مترمربع ورق مصرفی</small></span>'
-        + '<span><b>' + escapeCompositeHtml(formatMeasure(Number(results.cut_area || 0))) + '</b><small>مترمربع مساحت برش</small></span>'
-        + '<span><b>' + escapeCompositeHtml(formatMeasure(Number(results.utilization_percent || 0)) + '٪') + '</b><small>بهره‌وری ورق</small></span>'
-        + '<span><b>' + escapeCompositeHtml(formatMeasure(Math.max(0, 100 - Number(results.utilization_percent || 0))) + '٪') + '</b><small>پرت ورق</small></span>'
-        + '<span><b>' + escapeCompositeHtml(Number((snapshot.parts || []).length).toLocaleString('fa-IR')) + '</b><small>تعداد قطعات برش</small></span>'
+        + '<span><b>' + escapePricingHtml(Number(results.sheet_count || 0).toLocaleString('fa-IR')) + '</b><small>ورق ۳۲۰×۱۲۵ سانتی‌متر</small></span>'
+        + '<span><b>' + escapePricingHtml(formatMeasure(Number(results.purchased_area || 0))) + '</b><small>مترمربع ورق مصرفی</small></span>'
+        + '<span><b>' + escapePricingHtml(formatMeasure(Number(results.cut_area || 0))) + '</b><small>مترمربع مساحت برش</small></span>'
+        + '<span><b>' + escapePricingHtml(formatMeasure(Number(results.utilization_percent || 0)) + '٪') + '</b><small>بهره‌وری ورق</small></span>'
+        + '<span><b>' + escapePricingHtml(formatMeasure(Math.max(0, 100 - Number(results.utilization_percent || 0))) + '٪') + '</b><small>پرت ورق</small></span>'
+        + '<span><b>' + escapePricingHtml(Number((snapshot.parts || []).length).toLocaleString('fa-IR')) + '</b><small>تعداد قطعات برش</small></span>'
         + '</div></section>';
       var pricingHtml = includePrices
-        ? '<table><thead><tr><th>شرح</th><th>مبنای محاسبه</th><th>نرخ واحد</th><th>هزینه</th></tr></thead><tbody>' + rowsHtml + '</tbody></table><div class="final"><span>قیمت نهایی</span><strong>' + escapeCompositeHtml(formatMoney(Number(results.final_price || 0))) + '<small>' + escapeCompositeHtml(formatMoney(Number(results.price_per_purchased_square_meter || (Number(results.purchased_area || 0) > 0 ? Number(results.final_price || 0) / Number(results.purchased_area) : 0))) + ' به‌ازای هر مترمربع ورق مصرفی') + '</small><small>' + escapeCompositeHtml(formatMoney(Number(results.price_per_visible_square_meter || (Number(results.visible_area || 0) > 0 ? Number(results.final_price || 0) / Number(results.visible_area) : 0))) + ' به‌ازای هر مترمربع کل سطوح') + '</small></strong></div>'
+        ? '<table><thead><tr><th>شرح</th><th>مبنای محاسبه</th><th>نرخ واحد</th><th>هزینه</th></tr></thead><tbody>' + rowsHtml + '</tbody></table><div class="final"><span>قیمت نهایی</span><strong>' + escapePricingHtml(formatMoney(Number(results.final_price || 0))) + '<small>' + escapePricingHtml(formatMoney(Number(results.price_per_purchased_square_meter || (Number(results.purchased_area || 0) > 0 ? Number(results.final_price || 0) / Number(results.purchased_area) : 0))) + ' به‌ازای هر مترمربع ورق مصرفی') + '</small><small>' + escapePricingHtml(formatMoney(Number(results.price_per_visible_square_meter || (Number(results.visible_area || 0) > 0 ? Number(results.final_price || 0) / Number(results.visible_area) : 0))) + ' به‌ازای هر مترمربع کل سطوح') + '</small></strong></div>'
         : '';
       var reportTitle = includePrices ? 'برآورد قیمت تابلو کامپوزیت' : 'گزارش مصرف کامپوزیت';
+      var fontUrl = !includePrices && window.ziguratCompositePrintConfig && window.ziguratCompositePrintConfig.fontUrl;
+      var fontCss = fontUrl
+        ? '@font-face{font-family:Tanha;src:url(' + JSON.stringify(encodeURI(fontUrl)) + ') format("woff2");font-weight:400;font-style:normal}'
+        : '';
       return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>' + reportTitle + ' - ' + safeTitle + '</title><style>'
-        + '@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}body{padding:12mm;font-family:Tahoma,Arial,sans-serif;color:#171717;direction:rtl}header{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #b78a2d;padding-bottom:10px;margin-bottom:15px}h1{font-size:22px;margin:0}h2{font-size:14px;margin:0 0 8px}header span{color:#6b5a32}.meta{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid #bbb;margin-bottom:14px}.meta div{padding:7px 9px;border-bottom:1px solid #ddd}.meta div:nth-child(odd){border-left:1px solid #ddd}.consumption{margin:10px 0 14px;padding:10px;border:1px solid #b9c8d2;background:#f5f9fb;break-inside:avoid}.consumption>div{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.consumption span{display:flex;flex-direction:column;padding:8px;border:1px solid #d5e0e6;background:#fff}.consumption b{font-size:14px}.consumption small{margin-top:3px;color:#526873;font-size:9px}.overview-section{margin:12px 0;padding:9px;border:1px solid #b9c8d2;background:#f7fafb;break-inside:avoid}.overview-section img{display:block;width:100%;height:auto;max-height:175mm;object-fit:contain}.customer-note{margin-top:12px;padding:10px;border:1px solid #b9c8d2;background:#f5f9fb;color:#405966;font-size:10px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #999;padding:6px 8px;text-align:right}th{background:#eee}td:last-child{text-align:left}.zero-rate td{background:#fff0ee;color:#a51f1a;font-weight:bold}.layout-section{margin:12px 0;padding:9px;border:1px solid #cfc7b7;background:#faf8f2}.layout-dimensions-help{margin:-3px 0 7px;color:#695f4c;font-size:8px}.layouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.layouts figure{margin:0;break-inside:avoid}.layouts figcaption{font-size:9px;font-weight:bold;margin-bottom:3px}.sheet{position:relative;width:100%;aspect-ratio:3200/1250;border:1px solid #b78a2d;background:#fff;overflow:hidden}.piece{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border:1px solid #476f8d;background:#e6f2f9;color:#24455b;font-size:7px}.piece small{font-size:6px}.piece-orientation{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:2px;font-size:5.5px;font-style:normal;font-weight:bold;line-height:1;white-space:nowrap}.piece-arrow{display:inline-block;transform:rotate(-90deg)}.piece-orientation.is-rotated .piece-arrow{transform:none}.piece.is-face{background:#dff2e5;border-color:#3d8151}.piece.is-drip{background:#fff0c9;border-color:#a97814}.piece.is-bottom{background:#e2ecfb;border-color:#4774ad}.piece.is-side{background:#f0e5f7;border-color:#815795}.final{display:flex;justify-content:space-between;margin-top:12px;padding:12px 14px;background:#222;color:#fff;font-size:18px;font-weight:bold}.final strong{display:grid;text-align:left}.final small{font-size:10px;color:#e8d8a7;margin-top:4px}.note{font-size:9px;color:#666;margin-top:9px}@media print{body{padding:12mm}}</style></head><body>'
+        + fontCss + '@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}body{padding:12mm;font-family:' + (fontUrl ? 'Tanha,' : '') + 'Tahoma,Arial,sans-serif;color:#171717;direction:rtl}header{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #b78a2d;padding-bottom:10px;margin-bottom:15px}h1{font-size:22px;margin:0}h2{font-size:14px;margin:0 0 8px}header span{color:#6b5a32}.meta{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid #bbb;margin-bottom:14px}.meta div{padding:7px 9px;border-bottom:1px solid #ddd}.meta div:nth-child(odd){border-left:1px solid #ddd}.consumption{margin:10px 0 14px;padding:10px;border:1px solid #b9c8d2;background:#f5f9fb;break-inside:avoid}.consumption>div{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.consumption span{display:flex;flex-direction:column;padding:8px;border:1px solid #d5e0e6;background:#fff}.consumption b{font-size:14px}.consumption small{margin-top:3px;color:#526873;font-size:9px}.overview-section{margin:12px 0;padding:9px;border:1px solid #b9c8d2;background:#f7fafb;break-inside:avoid}.overview-section img{display:block;width:100%;height:auto;max-height:175mm;object-fit:contain}.customer-note{margin-top:12px;padding:10px;border:1px solid #b9c8d2;background:#f5f9fb;color:#405966;font-size:10px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #999;padding:6px 8px;text-align:right}th{background:#eee}td:last-child{text-align:left}.zero-rate td{background:#fff0ee;color:#a51f1a;font-weight:bold}.layout-section{margin:12px 0;padding:9px;border:1px solid #cfc7b7;background:#faf8f2}.layout-dimensions-help{margin:-3px 0 7px;color:#695f4c;font-size:8px}.layouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.layouts figure{margin:0;break-inside:avoid}.layouts figcaption{font-size:9px;font-weight:bold;margin-bottom:3px}.sheet{position:relative;width:100%;aspect-ratio:3200/1250;border:1px solid #b78a2d;background:#fff;overflow:hidden}.piece{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border:1px solid #476f8d;background:#e6f2f9;color:#24455b;font-size:7px}.piece small{font-size:6px}.piece-orientation{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:2px;font-size:5.5px;font-style:normal;font-weight:bold;line-height:1;white-space:nowrap}.piece-arrow{display:inline-block;transform:rotate(-90deg)}.piece-orientation.is-rotated .piece-arrow{transform:none}.piece.is-face{background:#dff2e5;border-color:#3d8151}.piece.is-drip{background:#fff0c9;border-color:#a97814}.piece.is-bottom{background:#e2ecfb;border-color:#4774ad}.piece.is-side{background:#f0e5f7;border-color:#815795}.final{display:flex;justify-content:space-between;margin-top:12px;padding:12px 14px;background:#222;color:#fff;font-size:18px;font-weight:bold}.final strong{display:grid;text-align:left}.final small{font-size:10px;color:#e8d8a7;margin-top:4px}.note{font-size:9px;color:#666;margin-top:9px}@media print{body{padding:12mm}}</style></head><body>'
         + '<header><h1>' + reportTitle + '</h1><span>زیگورات</span></header>'
-        + '<section class="meta"><div><b>نام پروژه:</b> ' + safeTitle + '</div><div><b>ابعاد نما:</b> ' + escapeCompositeHtml(formatMeasure(Number(inputs.length || 0)) + ' × ' + formatMeasure(Number(inputs.width || 0)) + ' سانتی‌متر') + '</div><div><b>آبچکان / زیر / بغل:</b> ' + escapeCompositeHtml(formatMeasure(Number(inputs.drip_depth || 0)) + ' / ' + formatMeasure(Number(inputs.bottom_depth || 0)) + ' / ' + formatMeasure(Number(inputs.side_depth || 0)) + ' سانتی‌متر — ' + (Number(inputs.side_count || 2) === 1 ? 'یک بغل' : 'دو بغل')) + '</div><div><b>خم نما؛ چپ / راست / بالا / پایین:</b> ' + escapeCompositeHtml(formatMeasure(Number(inputs.fold_left !== undefined ? inputs.fold_left : (Number(inputs.install_allowance || 8) / 2))) + ' / ' + formatMeasure(Number(inputs.fold_right !== undefined ? inputs.fold_right : (Number(inputs.install_allowance || 8) / 2))) + ' / ' + formatMeasure(Number(inputs.fold_top !== undefined ? inputs.fold_top : (Number(inputs.install_allowance || 8) / 2))) + ' / ' + formatMeasure(Number(inputs.fold_bottom !== undefined ? inputs.fold_bottom : (Number(inputs.install_allowance || 8) / 2))) + ' سانتی‌متر') + '</div><div><b>خم ابتدا / انتهای آبچکان:</b> ' + escapeCompositeHtml(formatMeasure(Number(inputs.drip_start_fold !== undefined ? inputs.drip_start_fold : 15)) + ' / ' + formatMeasure(Number(inputs.drip_end_fold !== undefined ? inputs.drip_end_fold : 15)) + ' سانتی‌متر') + '</div><div><b>خم زیر تابلو؛ چپ / راست / بالا / پایین:</b> ' + escapeCompositeHtml(formatMeasure(Number(inputs.bottom_fold_left !== undefined ? inputs.bottom_fold_left : 4)) + ' / ' + formatMeasure(Number(inputs.bottom_fold_right !== undefined ? inputs.bottom_fold_right : 4)) + ' / ' + formatMeasure(Number(inputs.bottom_fold_top !== undefined ? inputs.bottom_fold_top : 4)) + ' / ' + formatMeasure(Number(inputs.bottom_fold_bottom !== undefined ? inputs.bottom_fold_bottom : 4)) + ' سانتی‌متر') + '</div><div><b>خم بغل‌ها:</b> ندارد</div><div><b>مساحت نما:</b> ' + escapeCompositeHtml(formatMeasure(Number(results.face_area || 0)) + ' مترمربع') + '</div><div><b>مساحت کل سطوح:</b> ' + escapeCompositeHtml(formatMeasure(Number(results.visible_area || 0)) + ' مترمربع') + '</div><div><b>شیار افقی نما:</b> ' + escapeCompositeHtml(Number(results.horizontal_seams || 0).toLocaleString('fa-IR') + ' شیار') + '</div><div><b>مصرف ورق:</b> ' + escapeCompositeHtml(formatMeasure(Number(results.utilization_percent || 0)) + '٪ مصرف، ' + formatMeasure(100 - Number(results.utilization_percent || 0)) + '٪ پرت') + '</div><div><b>جهت آبچکان:</b> ' + escapeCompositeHtml(dripDirection) + '</div><div><b>جهت زیر تابلو:</b> ' + escapeCompositeHtml(bottomDirection) + '</div></section>'
+        + '<section class="meta"><div><b>نام پروژه:</b> ' + safeTitle + '</div><div><b>ابعاد نما:</b> ' + escapePricingHtml(formatMeasure(Number(inputs.length || 0)) + ' × ' + formatMeasure(Number(inputs.width || 0)) + ' سانتی‌متر') + '</div><div><b>آبچکان / زیر / بغل:</b> ' + escapePricingHtml(formatMeasure(Number(inputs.drip_depth || 0)) + ' / ' + formatMeasure(Number(inputs.bottom_depth || 0)) + ' / ' + formatMeasure(Number(inputs.side_depth || 0)) + ' سانتی‌متر — ' + (Number(inputs.side_count || 2) === 1 ? 'یک بغل' : 'دو بغل')) + '</div><div><b>خم نما؛ چپ / راست / بالا / پایین:</b> ' + escapePricingHtml(formatMeasure(Number(inputs.fold_left !== undefined ? inputs.fold_left : (Number(inputs.install_allowance || 8) / 2))) + ' / ' + formatMeasure(Number(inputs.fold_right !== undefined ? inputs.fold_right : (Number(inputs.install_allowance || 8) / 2))) + ' / ' + formatMeasure(Number(inputs.fold_top !== undefined ? inputs.fold_top : (Number(inputs.install_allowance || 8) / 2))) + ' / ' + formatMeasure(Number(inputs.fold_bottom !== undefined ? inputs.fold_bottom : (Number(inputs.install_allowance || 8) / 2))) + ' سانتی‌متر') + '</div><div><b>خم ابتدا / انتهای آبچکان:</b> ' + escapePricingHtml(formatMeasure(Number(inputs.drip_start_fold !== undefined ? inputs.drip_start_fold : 15)) + ' / ' + formatMeasure(Number(inputs.drip_end_fold !== undefined ? inputs.drip_end_fold : 15)) + ' سانتی‌متر') + '</div><div><b>خم زیر تابلو؛ چپ / راست / بالا / پایین:</b> ' + escapePricingHtml(formatMeasure(Number(inputs.bottom_fold_left !== undefined ? inputs.bottom_fold_left : 4)) + ' / ' + formatMeasure(Number(inputs.bottom_fold_right !== undefined ? inputs.bottom_fold_right : 4)) + ' / ' + formatMeasure(Number(inputs.bottom_fold_top !== undefined ? inputs.bottom_fold_top : 4)) + ' / ' + formatMeasure(Number(inputs.bottom_fold_bottom !== undefined ? inputs.bottom_fold_bottom : 4)) + ' سانتی‌متر') + '</div><div><b>خم بغل‌ها:</b> ندارد</div><div><b>مساحت نما:</b> ' + escapePricingHtml(formatMeasure(Number(results.face_area || 0)) + ' مترمربع') + '</div><div><b>مساحت کل سطوح:</b> ' + escapePricingHtml(formatMeasure(Number(results.visible_area || 0)) + ' مترمربع') + '</div><div><b>شیار افقی نما:</b> ' + escapePricingHtml(Number(results.horizontal_seams || 0).toLocaleString('fa-IR') + ' شیار') + '</div><div><b>مصرف ورق:</b> ' + escapePricingHtml(formatMeasure(Number(results.utilization_percent || 0)) + '٪ مصرف، ' + formatMeasure(100 - Number(results.utilization_percent || 0)) + '٪ پرت') + '</div><div><b>جهت آبچکان:</b> ' + escapePricingHtml(dripDirection) + '</div><div><b>جهت زیر تابلو:</b> ' + escapePricingHtml(bottomDirection) + '</div></section>'
         + consumptionHtml + compositeOverviewPrintHtml(snapshot) + compositeLayoutPrintHtml(snapshot.sheets, snapshot.parts) + pricingHtml + (includePrices ? '<p class="note">این گزارش براساس ابعاد و اطلاعات ذخیره‌شده همین برآورد تهیه شده است.</p>' : '')
-        + '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},300)})<\/script></body></html>';
+        + '<script>window.addEventListener("load",function(){document.fonts.ready.then(function(){window.print()})})<\/script></body></html>';
     }
 
     function openCompositeEstimatePrint(projectName, snapshot, printWindow, includePrices) {
@@ -1241,7 +1224,7 @@
       var status = document.querySelector('[data-composite-estimate-list-status]');
       var page = Math.max(1, Number(requestedPage || (section ? section.dataset.currentPage : 1)));
       if (status) { status.textContent = 'در حال به‌روزرسانی فهرست…'; status.className = 'manager-pricing-estimates__status is-saving'; }
-      return compositeEstimateRequest('zigurat_list_pricing_estimates', {page:page,search:search ? search.value.trim() : '',calculator_type:'composite'}).then(function (data) {
+      return pricingEstimateRequest(form, 'zigurat_list_pricing_estimates', {page:page,search:search ? search.value.trim() : '',calculator_type:'composite'}).then(function (data) {
         renderCompositeEstimateRecords(data.records || [], data);
         if (status) { status.textContent = ''; status.className = 'manager-pricing-estimates__status'; }
         return data;
@@ -1293,7 +1276,7 @@
       try { snapshot = buildCompositeEstimateSnapshot(); } catch (error) { setCompositeEstimateStatus(error.message, 'error'); return; }
       saveEstimateButton.disabled = true;
       setCompositeEstimateStatus('در حال ذخیره محاسبه…', 'saving');
-      compositeEstimateRequest('zigurat_save_pricing_estimate', {estimate_id:field('estimate_id').value || 0,project_name:projectName,snapshot:JSON.stringify(snapshot)}).then(function (data) {
+      pricingEstimateRequest(form, 'zigurat_save_pricing_estimate', {estimate_id:field('estimate_id').value || 0,project_name:projectName,snapshot:JSON.stringify(snapshot)}).then(function (data) {
         field('estimate_id').value = data.id;
         var mode = form.querySelector('[data-composite-estimate-mode]');
         if (mode) mode.textContent = 'این برآورد ذخیره شده و تغییرات بعدی روی همین رکورد ثبت می‌شود.';
@@ -1331,7 +1314,7 @@
       clickedButton.disabled = true; clickedButton.textContent = loadButton ? 'در حال بازیابی…' : 'در حال آماده‌سازی…';
       if (estimateListStatus) { estimateListStatus.textContent = clickedButton.textContent; estimateListStatus.className = 'manager-pricing-estimates__status is-saving'; }
       if (printWindow) printWindow.document.write('<p dir="rtl" style="font-family:Tahoma;padding:30px">در حال آماده‌سازی گزارش…</p>');
-      compositeEstimateRequest('zigurat_get_pricing_estimate', {estimate_id:estimateId}).then(function (data) {
+      pricingEstimateRequest(form, 'zigurat_get_pricing_estimate', {estimate_id:estimateId}).then(function (data) {
         if (loadButton) { restoreCompositeEstimate(data); if (estimateListStatus) { estimateListStatus.textContent = 'محاسبه برای ویرایش بازیابی شد.'; estimateListStatus.className = 'manager-pricing-estimates__status is-success'; } return; }
         if (!data.snapshot || data.snapshot.calculator_type !== 'composite') throw new Error('این رکورد مربوط به کامپوزیت نیست.');
         openCompositeEstimatePrint(data.project_name, data.snapshot, printWindow, !savedCustomerPrintButton);
@@ -1361,11 +1344,77 @@
     }
   }
 
+  function escapePricingHtml(value) {
+    return String(value === undefined || value === null ? '' : value).replace(/[&<>'"]/g, function (character) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character];
+    });
+  }
+
+  function pricingEstimateRequest(form, action, fields) {
+    var body = new FormData();
+    body.append('action', action);
+    body.append('nonce', form.dataset.estimatesNonce || '');
+    Object.keys(fields || {}).forEach(function (key) { body.append(key, fields[key]); });
+    return fetch(form.dataset.ajaxUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: body
+    }).then(function (response) {
+      return response.json().then(function (payload) {
+        if (!response.ok || !payload.success) {
+          throw new Error(payload && payload.data && payload.data.message ? payload.data.message : 'عملیات انجام نشد.');
+        }
+        return payload.data;
+      });
+    });
+  }
+
   function initFlexi() {
     var form = document.querySelector('[data-flexi-calculator]');
     if (!form) return;
     function field(name) { return form.elements.namedItem(name); }
-    function setText(selector, value) { var node = form.querySelector(selector); if (node) node.textContent = value; }
+    function setText(selector, value, price) {
+      var node = form.querySelector(selector);
+      if (!node) return;
+      node.textContent = value;
+      if (price === undefined) return;
+      var cost = document.createElement('span');
+      cost.setAttribute('data-flexi-cost', '');
+      cost.textContent = ' — ' + formatMoney(price);
+      node.appendChild(cost);
+    }
+    var frame = form.querySelector('[data-flexi-frame]');
+    var savedRates = null;
+    var estimateId = 0;
+    var rateFields = {
+      flex_rate: 'flexRate', roll_widths: 'rollWidths', separator_rate: 'separatorRate',
+      core_branch_rate: 'coreBranchRate', tape_rate: 'tapeRate', clip_rate: 'clipRate',
+      cover_branch_rate: 'coverBranchRate', installer_rate: 'installerRate', iron_price_per_kg: 'ironPricePerKg'
+    };
+    var estimateInputs = ['length', 'width', 'flex_margin_cm', 'iron_type', 'iron_branch_weight',
+      'bracing_iron_type', 'bracing_iron_length', 'bracing_iron_branch_weight', 'freight',
+      'profit_percent', 'insurance_percent', 'tax_percent'];
+
+    function renderFrame(length, width, vertical, horizontal) {
+      if (!frame) return;
+      var outline = frame.querySelector('[data-flexi-frame-outline]');
+      var ratio = Math.min(7, Math.max(0.35, length / width));
+      outline.dataset.vertical = vertical;
+      outline.dataset.horizontal = horizontal;
+      outline.style.setProperty('--frame-ratio', ratio);
+      outline.style.setProperty('--frame-width', (260 * ratio) + 'px');
+      outline.style.backgroundImage = [
+        vertical ? 'linear-gradient(to right, transparent calc(100% - 2px), #8a6418 0)' : 'none',
+        horizontal ? 'linear-gradient(to bottom, transparent calc(100% - 2px), #8a6418 0)' : 'none'
+      ].join(', ');
+      outline.style.backgroundSize = (100 / (vertical + 1)) + '% 100%, 100% ' + (100 / (horizontal + 1)) + '%';
+      setText('[data-flexi-frame-dimensions]', 'طول ' + formatMeasure(length * 100) + ' × عرض ' + formatMeasure(width * 100) + ' سانتی‌متر');
+      setText('[data-flexi-frame-members]', vertical || horizontal
+        ? vertical.toLocaleString('fa-IR') + ' تودلی عمودی (' + formatMeasure(width * 100) + ' سانتی‌متر) و '
+          + horizontal.toLocaleString('fa-IR') + ' تودلی افقی (' + formatMeasure(length * 100) + ' سانتی‌متر)'
+        : 'فریم دور تابلو، بدون تودلی');
+      frame.hidden = false;
+    }
     function ceilPurchase(value) { return Math.max(1, Math.ceil(value - 0.0000001)); }
     function parseRollWidths(value) {
       var cleaned = normalize(value).replace(/[،؛;|\s]+/g, ',');
@@ -1403,10 +1452,13 @@
     var saveTimer = null;
     function saveLastValues() {
       window.clearTimeout(saveTimer);
+      saveTimer = null;
       if (!form.dataset.ajaxUrl || !form.dataset.valuesNonce) return;
       var body = new URLSearchParams({
         action: 'zigurat_save_flexi_last_values',
         nonce: form.dataset.valuesNonce,
+        length_cm: decimal(field('length').value),
+        width_cm: decimal(field('width').value),
         iron_type: field('iron_type').value,
         iron_branch_weight: decimal(field('iron_branch_weight').value),
         bracing_iron_type: field('bracing_iron_type').value,
@@ -1421,7 +1473,8 @@
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-        body: body.toString()
+        body: body.toString(),
+        keepalive: true
       }).catch(function () {});
     }
     function scheduleValuesSave() {
@@ -1429,14 +1482,20 @@
       saveTimer = window.setTimeout(saveLastValues, 500);
     }
 
+    function activeRate(key) {
+      return savedRates ? savedRates[key] : form.dataset[rateFields[key]];
+    }
+
     function calculate(shouldFocus) {
-      var length = decimal(field('length').value);
-      var width = decimal(field('width').value);
-      var rolls = parseRollWidths(form.dataset.rollWidths || '');
+      // Dimensions are entered in centimeters; roll widths and rates use meters.
+      var length = decimal(field('length').value) / 100;
+      var width = decimal(field('width').value) / 100;
+      var rolls = parseRollWidths(activeRate('roll_widths') || '');
       var error = form.querySelector('[data-flexi-error]');
+      if (frame) frame.hidden = true;
       if (length <= 0 || width <= 0) {
         if (shouldFocus) {
-          error.textContent = 'طول و ارتفاع را با عددی بیشتر از صفر وارد کنید.';
+          error.textContent = 'طول و عرض را به سانتی‌متر و با عددی بیشتر از صفر وارد کنید.';
           error.hidden = false;
         }
         return false;
@@ -1458,37 +1517,38 @@
       var flexExtraArea = Math.max(0, flexPrintArea - area);
       var plan = materialPlan(flexPrintLength, flexPrintWidth, rolls);
       var flexWaste = Math.max(0, plan.purchasedArea - flexPrintArea);
-      var flexCost = Math.round(plan.purchasedArea * money(form.dataset.flexRate));
+      var flexCost = Math.round(plan.purchasedArea * money(activeRate('flex_rate')));
 
       var separatorBranchLength = 3;
       var separatorBranches = ceilPurchase(perimeter / separatorBranchLength);
       var separatorPurchased = separatorBranches * separatorBranchLength;
       var separatorWaste = Math.max(0, separatorPurchased - perimeter);
-      var separatorCost = Math.round(separatorPurchased * money(form.dataset.separatorRate));
+      var separatorCost = Math.round(separatorPurchased * money(activeRate('separator_rate')));
 
       var coreBranches = ceilPurchase(perimeter / 1.8);
       var corePurchased = coreBranches * 1.8;
       var coreWaste = Math.max(0, corePurchased - perimeter);
-      var coreCost = coreBranches * money(form.dataset.coreBranchRate);
+      var coreCost = coreBranches * money(activeRate('core_branch_rate'));
 
-      var tapeCost = Math.round(perimeter * money(form.dataset.tapeRate));
+      var tapeCost = Math.round(perimeter * money(activeRate('tape_rate')));
       var clipCount = ceilPurchase(perimeter / 0.15);
-      var clipCost = clipCount * money(form.dataset.clipRate);
+      var clipCost = clipCount * money(activeRate('clip_rate'));
       var coverBranches = ceilPurchase(perimeter / 2.5);
       var coverPurchased = coverBranches * 2.5;
       var coverWaste = Math.max(0, coverPurchased - perimeter);
-      var coverCost = coverBranches * money(form.dataset.coverBranchRate);
-      var installerCost = Math.round(area * money(form.dataset.installerRate));
+      var coverCost = coverBranches * money(activeRate('cover_branch_rate'));
+      var installerCost = Math.round(area * money(activeRate('installer_rate')));
 
       var lengthBraces = length > 1.5 ? Math.max(1, Math.ceil(length - 0.0000001) - 1) : 0;
       var widthBraces = width > 2 ? Math.max(1, Math.ceil((width / 2) - 0.0000001) - 1) : 0;
+      renderFrame(length, width, lengthBraces, widthBraces);
       var ironLength = perimeter + (lengthBraces * width) + (widthBraces * length);
       var ironBranches = ceilPurchase(ironLength / 6);
       var ironPurchasedLength = ironBranches * 6;
       var ironWaste = Math.max(0, ironPurchasedLength - ironLength);
       var ironBranchWeight = Math.min(200, decimal(field('iron_branch_weight').value));
       var ironWeight = ironBranches * ironBranchWeight;
-      var ironCost = Math.round(ironWeight * money(form.dataset.ironPricePerKg));
+      var ironCost = Math.round(ironWeight * money(activeRate('iron_price_per_kg')));
 
       var bracingIronLength = Math.max(0, decimal(field('bracing_iron_length').value));
       var bracingIronBranches = bracingIronLength > 0 ? Math.ceil((bracingIronLength / 6) - 0.0000001) : 0;
@@ -1496,7 +1556,7 @@
       var bracingIronWaste = Math.max(0, bracingIronPurchasedLength - bracingIronLength);
       var bracingIronBranchWeight = Math.min(200, decimal(field('bracing_iron_branch_weight').value));
       var bracingIronWeight = bracingIronBranches * bracingIronBranchWeight;
-      var bracingIronCost = Math.round(bracingIronWeight * money(form.dataset.ironPricePerKg));
+      var bracingIronCost = Math.round(bracingIronWeight * money(activeRate('iron_price_per_kg')));
 
       var freight = money(field('freight').value);
       var baseTotal = flexCost + separatorCost + coreCost + tapeCost + clipCost + coverCost + installerCost + ironCost + bracingIronCost + freight;
@@ -1517,17 +1577,17 @@
 
       setText('[data-flexi-area]', formatMeasure(area) + ' مترمربع');
       setText('[data-flexi-perimeter]', formatMeasure(perimeter) + ' متر');
-      setText('[data-flexi-plan]', 'ابعاد چاپ ' + formatMeasure(flexPrintLength) + ' × ' + formatMeasure(flexPrintWidth) + ' متر با ' + flexMarginCm.toLocaleString('fa-IR') + ' سانتی‌متر اضافه از هر طرف؛ مساحت چاپ ' + formatMeasure(flexPrintArea) + ' مترمربع (' + formatMeasure(flexExtraArea) + ' مترمربع بیشتر از تابلو)؛ ' + plan.strips.toLocaleString('fa-IR') + ' تکه از رول عرض ' + formatMeasure(plan.rollWidth) + ' متر، هرکدام به طول ' + formatMeasure(plan.runLength) + ' متر (' + directionLabel + ')؛ خرید ' + formatMeasure(plan.purchasedArea) + ' مترمربع، پرت رول ' + formatMeasure(flexWaste) + ' مترمربع — ' + formatMoney(flexCost));
-      setText('[data-flexi-separator]', separatorBranches.toLocaleString('fa-IR') + ' شاخه ۳ متری، خرید ' + formatMeasure(separatorPurchased) + ' متر، پرت ' + formatMeasure(separatorWaste) + ' متر — ' + formatMoney(separatorCost));
-      setText('[data-flexi-core]', coreBranches.toLocaleString('fa-IR') + ' شاخه ۱٫۸ متری، خرید ' + formatMeasure(corePurchased) + ' متر، پرت ' + formatMeasure(coreWaste) + ' متر — ' + formatMoney(coreCost));
-      setText('[data-flexi-tape]', formatMeasure(perimeter) + ' متر — ' + formatMoney(tapeCost));
-      setText('[data-flexi-clips]', clipCount.toLocaleString('fa-IR') + ' عدد — ' + formatMoney(clipCost));
-      setText('[data-flexi-cover]', coverBranches.toLocaleString('fa-IR') + ' شاخه ۲٫۵ متری، پرت ' + formatMeasure(coverWaste) + ' متر — ' + formatMoney(coverCost));
+      setText('[data-flexi-plan]', 'ابعاد چاپ ' + formatMeasure(flexPrintLength) + ' × ' + formatMeasure(flexPrintWidth) + ' متر با ' + flexMarginCm.toLocaleString('fa-IR') + ' سانتی‌متر اضافه از هر طرف؛ مساحت چاپ ' + formatMeasure(flexPrintArea) + ' مترمربع (' + formatMeasure(flexExtraArea) + ' مترمربع بیشتر از تابلو)؛ ' + plan.strips.toLocaleString('fa-IR') + ' تکه از رول عرض ' + formatMeasure(plan.rollWidth) + ' متر، هرکدام به طول ' + formatMeasure(plan.runLength) + ' متر (' + directionLabel + ')؛ خرید ' + formatMeasure(plan.purchasedArea) + ' مترمربع، پرت رول ' + formatMeasure(flexWaste) + ' مترمربع', flexCost);
+      setText('[data-flexi-separator]', separatorBranches.toLocaleString('fa-IR') + ' شاخه ۳ متری، خرید ' + formatMeasure(separatorPurchased) + ' متر، پرت ' + formatMeasure(separatorWaste) + ' متر', separatorCost);
+      setText('[data-flexi-core]', coreBranches.toLocaleString('fa-IR') + ' شاخه ۱٫۸ متری، خرید ' + formatMeasure(corePurchased) + ' متر، پرت ' + formatMeasure(coreWaste) + ' متر', coreCost);
+      setText('[data-flexi-tape]', formatMeasure(perimeter) + ' متر', tapeCost);
+      setText('[data-flexi-clips]', clipCount.toLocaleString('fa-IR') + ' عدد', clipCost);
+      setText('[data-flexi-cover]', coverBranches.toLocaleString('fa-IR') + ' شاخه ۲٫۵ متری، پرت ' + formatMeasure(coverWaste) + ' متر', coverCost);
       setText('[data-flexi-installer]', formatMoney(installerCost));
       setText('[data-flexi-braces]', lengthBraces.toLocaleString('fa-IR') + ' تودلی برای طول + ' + widthBraces.toLocaleString('fa-IR') + ' تودلی برای ارتفاع');
-      setText('[data-flexi-iron]', ironLabel + ' — مصرف واقعی ' + formatMeasure(ironLength) + ' متر؛ خرید ' + ironBranches.toLocaleString('fa-IR') + ' شاخه ۶ متری (' + formatMeasure(ironPurchasedLength) + ' متر)، پرت ' + formatMeasure(ironWaste) + ' متر، وزن کل ' + formatMeasure(ironWeight) + ' کیلوگرم — ' + formatMoney(ironCost));
+      setText('[data-flexi-iron]', ironLabel + ' — مصرف واقعی ' + formatMeasure(ironLength) + ' متر؛ خرید ' + ironBranches.toLocaleString('fa-IR') + ' شاخه ۶ متری (' + formatMeasure(ironPurchasedLength) + ' متر)، پرت ' + formatMeasure(ironWaste) + ' متر، وزن کل ' + formatMeasure(ironWeight) + ' کیلوگرم', ironCost);
       setText('[data-flexi-iron-unit]', formatMeasure(ironPurchasedLength / area) + ' متر و ' + formatMeasure(ironWeight / area) + ' کیلوگرم در مترمربع');
-      setText('[data-flexi-bracing-iron]', bracingIronBranches > 0 ? bracingIronLabel + ' — مصرف واقعی ' + formatMeasure(bracingIronLength) + ' متر؛ خرید ' + bracingIronBranches.toLocaleString('fa-IR') + ' شاخه ۶ متری (' + formatMeasure(bracingIronPurchasedLength) + ' متر)، پرت ' + formatMeasure(bracingIronWaste) + ' متر، وزن کل ' + formatMeasure(bracingIronWeight) + ' کیلوگرم — ' + formatMoney(bracingIronCost) : 'در نظر گرفته نشده');
+      setText('[data-flexi-bracing-iron]', bracingIronBranches > 0 ? bracingIronLabel + ' — مصرف واقعی ' + formatMeasure(bracingIronLength) + ' متر؛ خرید ' + bracingIronBranches.toLocaleString('fa-IR') + ' شاخه ۶ متری (' + formatMeasure(bracingIronPurchasedLength) + ' متر)، پرت ' + formatMeasure(bracingIronWaste) + ' متر، وزن کل ' + formatMeasure(bracingIronWeight) + ' کیلوگرم' : 'در نظر گرفته نشده', bracingIronBranches > 0 ? bracingIronCost : undefined);
       setText('[data-flexi-freight]', formatMoney(freight));
       setText('[data-flexi-base]', formatMoney(baseTotal));
       setText('[data-flexi-profit]', formatMoney(profitAmount) + ' (' + profitPercent.toLocaleString('fa-IR') + '٪)');
@@ -1543,6 +1603,240 @@
       return true;
     }
 
+    function makePrintResult(includePrices) {
+      var result = form.querySelector('[data-flexi-result]').cloneNode(true);
+      if (!includePrices) {
+        result.querySelectorAll('[data-flexi-price-row], [data-flexi-cost]').forEach(function (element) {
+          element.remove();
+        });
+      }
+      result.removeAttribute('aria-live');
+      var outline = result.querySelector('[data-flexi-frame-outline]');
+      if (outline) {
+        // Use borders in print so the frame is visible even with background printing disabled.
+        outline.style.removeProperty('background-image');
+        outline.style.removeProperty('background-size');
+        ['vertical', 'horizontal'].forEach(function (direction) {
+          var count = Number(outline.dataset[direction]);
+          var stride = Math.max(1, Math.ceil(count / 240));
+          for (var index = stride; index <= count; index += stride) {
+            var member = document.createElement('i');
+            member.className = 'flexi-print-member flexi-print-member--' + direction;
+            member.style[direction === 'vertical' ? 'left' : 'top'] = (100 * index / (count + 1)) + '%';
+            outline.appendChild(member);
+          }
+        });
+      }
+      return result;
+    }
+
+    function printFlexi(includePrices, printWindow, projectName) {
+      if (!calculate(!printWindow)) return false;
+      var popup = printWindow || window.open('', '_blank');
+      if (!popup) {
+        var error = form.querySelector('[data-flexi-error]');
+        error.textContent = 'مرورگر پنجرهٔ چاپ را مسدود کرده است.';
+        error.hidden = false;
+        return;
+      }
+      var title = includePrices ? 'برآورد قیمت تابلو فلکسی' : 'گزارش مصرف فلکسی';
+      var nameField = field('estimate_project_name');
+      projectName = projectName || (nameField ? nameField.value.trim() : '');
+      var printTitle = escapePricingHtml(projectName ? title + ' - ' + projectName : title);
+      var fontUrl = window.ziguratCompositePrintConfig && window.ziguratCompositePrintConfig.fontUrl;
+      var fontCss = fontUrl ? '@font-face{font-family:Tanha;src:url(' + JSON.stringify(encodeURI(fontUrl)) + ') format("woff2")}' : '';
+      var report = makePrintResult(includePrices);
+      var css = '@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;padding:12mm;color:#171717;font:11px/1.7 Tanha,Tahoma,sans-serif}'
+        + 'h1{font-size:20px;margin:0 0 12px;padding-bottom:5px;border-bottom:2px solid #927023}'
+        + '.manager-pricing-result>div{display:grid;grid-template-columns:30% 1fr;gap:8px;padding:4px 6px;border-bottom:1px solid #ccc;break-inside:avoid}'
+        + '.manager-pricing-result>div>strong{font-weight:400}.manager-pricing-result__final{border:2px solid #927023}'
+        + '.manager-flexi-frame{break-inside:avoid;text-align:center;margin:10px 0;padding:7px;border:1px solid #aaa}'
+        + '.manager-flexi-frame figcaption{font-weight:700;margin-bottom:6px}.manager-flexi-frame p{margin:3px 0}'
+        + '.manager-flexi-frame__outline{position:relative;width:min(100%,360px,calc(var(--frame-width)*.65));aspect-ratio:var(--frame-ratio);margin-inline:auto;border:2px solid #29221a}'
+        + '.flexi-print-member{position:absolute}.flexi-print-member--vertical{inset-block:0;border-left:1px solid #66491c}.flexi-print-member--horizontal{inset-inline:0;border-top:1px solid #66491c}';
+      popup.document.open();
+      popup.document.write('<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>' + printTitle + '</title><style>' + fontCss + css
+        + '</style><body><h1>' + printTitle + '</h1>' + report.outerHTML
+        + '<script>window.addEventListener("load",function(){document.fonts.ready.then(function(){window.print()})})<\/script></body></html>');
+      popup.document.close();
+      return true;
+    }
+
+    form.querySelectorAll('[data-flexi-print]').forEach(function (button) {
+      button.addEventListener('click', function () { printFlexi(button.dataset.flexiPrint === 'internal'); });
+    });
+
+    var estimates = document.querySelector('[data-flexi-estimates]');
+    var saveEstimate = form.querySelector('[data-flexi-estimate-save]');
+    var newEstimate = form.querySelector('[data-flexi-estimate-new]');
+    var projectName = field('estimate_project_name');
+    var estimateMode = form.querySelector('[data-flexi-estimate-mode]');
+    if (estimates && saveEstimate && newEstimate && projectName) {
+      var search = estimates.querySelector('[data-flexi-estimate-search]');
+      var clearSearch = estimates.querySelector('[data-flexi-estimate-clear]');
+      var list = estimates.querySelector('[data-flexi-estimate-list]');
+      var listStatus = estimates.querySelector('[data-flexi-estimate-list-status]');
+      var editStatus = form.querySelector('[data-flexi-estimate-status]');
+      var page = 1;
+      var listRequest = 0;
+      var searchTimer;
+      var busyEstimate = false;
+
+      function showStatus(node, message, type) {
+        node.textContent = message;
+        node.className = 'manager-pricing-estimates__status' + (type ? ' is-' + type : '');
+      }
+
+      function setEstimate(id, name) {
+        estimateId = id;
+        projectName.value = name;
+        newEstimate.hidden = !id;
+        estimateMode.textContent = id
+          ? 'تغییرات بعدی روی همین برآورد ذخیره می‌شود.'
+          : 'به‌عنوان یک برآورد جدید ذخیره می‌شود.';
+      }
+
+      function readInputs() {
+        return Object.fromEntries(estimateInputs.map(function (key) { return [key, field(key).value]; }));
+      }
+
+      function applyInputs(inputs) {
+        estimateInputs.forEach(function (key) { field(key).value = String(inputs[key] ?? ''); });
+      }
+
+      function snapshotFlexi() {
+        var inputs = readInputs();
+        estimateInputs.forEach(function (key) {
+          if (key !== 'iron_type' && key !== 'bracing_iron_type') inputs[key] = key === 'freight' ? money(inputs[key]) : decimal(inputs[key]);
+        });
+        var rates = Object.fromEntries(Object.keys(rateFields).map(function (key) {
+          return [key, key === 'roll_widths' ? activeRate(key) : money(activeRate(key))];
+        }));
+        return { calculator_type: 'flexi', inputs: inputs, rates: rates };
+      }
+
+      function loadEstimateList(targetPage) {
+        var request = ++listRequest;
+        return pricingEstimateRequest(form, 'zigurat_list_pricing_estimates', {
+          page: targetPage, search: search.value.trim(), calculator_type: 'flexi'
+        }).then(function (data) {
+          if (request !== listRequest) return;
+          page = data.page;
+          estimates.querySelector('[data-flexi-estimate-count]').textContent = Number(data.total).toLocaleString('fa-IR') + ' مورد';
+          estimates.querySelector('[data-flexi-estimate-page-label]').textContent = 'صفحه ' + Number(page).toLocaleString('fa-IR') + ' از ' + Number(data.pages).toLocaleString('fa-IR');
+          estimates.querySelector('[data-flexi-estimate-page="-1"]').disabled = page <= 1;
+          estimates.querySelector('[data-flexi-estimate-page="1"]').disabled = page >= data.pages;
+          list.innerHTML = data.records.map(function (item) {
+            return '<article><div><strong>' + escapePricingHtml(item.project_name) + '</strong><small>آخرین تغییر: '
+              + escapePricingHtml(item.modified) + '</small></div><b>' + formatMoney(Number(item.final_price))
+              + '<small>' + formatMeasure(Number(item.perimeter_m)) + ' مترمربع · ' + formatMoney(Number(item.unit_price))
+              + '/مترمربع</small></b><div class="manager-pricing-estimates__actions" data-flexi-record="' + Number(item.id)
+              + '"><button type="button" data-flexi-record-action="edit">بازکردن و ویرایش</button>'
+              + '<button type="button" data-flexi-record-action="customer">چاپ مشتری</button>'
+              + '<button type="button" data-flexi-record-action="internal">چاپ داخلی</button></div></article>';
+          }).join('') || '<p class="manager-pricing-estimates__empty">برآوردی پیدا نشد.</p>';
+        }).catch(function (error) {
+          if (request === listRequest) showStatus(listStatus, error.message, 'error');
+        });
+      }
+
+      saveEstimate.addEventListener('click', function () {
+        if (busyEstimate) return;
+        var name = projectName.value.trim();
+        if (!name) {
+          showStatus(editStatus, 'ابتدا نام پروژه را وارد کنید.', 'error');
+          projectName.focus();
+          return;
+        }
+        if (!calculate(true)) return;
+        busyEstimate = saveEstimate.disabled = true;
+        showStatus(editStatus, 'در حال ذخیره محاسبه…', 'saving');
+        pricingEstimateRequest(form, 'zigurat_save_pricing_estimate', {
+          estimate_id: estimateId, project_name: name, snapshot: JSON.stringify(snapshotFlexi())
+        }).then(function (data) {
+          setEstimate(data.id, name);
+          showStatus(editStatus, data.message, 'success');
+          search.value = '';
+          clearSearch.hidden = true;
+          loadEstimateList(1);
+        }).catch(function (error) {
+          showStatus(editStatus, error.message, 'error');
+        }).finally(function () { busyEstimate = saveEstimate.disabled = false; });
+      });
+
+      newEstimate.addEventListener('click', function () {
+        if (busyEstimate) return;
+        savedRates = null;
+        setEstimate(0, '');
+        calculate(false);
+        showStatus(editStatus, '', '');
+        projectName.focus();
+      });
+
+      list.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-flexi-record-action]');
+        if (!button || busyEstimate) return;
+        var action = button.dataset.flexiRecordAction;
+        var popup = action === 'edit' ? null : window.open('', '_blank');
+        if (action !== 'edit' && !popup) {
+          showStatus(listStatus, 'مرورگر پنجرهٔ چاپ را مسدود کرده است.', 'error');
+          return;
+        }
+        busyEstimate = button.disabled = true;
+        showStatus(listStatus, 'در حال بازیابی برآورد…', 'saving');
+        pricingEstimateRequest(form, 'zigurat_get_pricing_estimate', {
+          estimate_id: button.closest('[data-flexi-record]').dataset.flexiRecord
+        }).then(function (data) {
+          if (!data.snapshot || data.snapshot.calculator_type !== 'flexi') throw new Error('برآورد فلکسی معتبر نیست.');
+          var previousInputs = readInputs();
+          var previousRates = savedRates;
+          var result = form.querySelector('[data-flexi-result]');
+          var previousResult = result.innerHTML;
+          try {
+            savedRates = data.snapshot.rates;
+            applyInputs(data.snapshot.inputs);
+            if (popup) {
+              if (!printFlexi(action === 'internal', popup, data.project_name)) throw new Error('آماده‌سازی گزارش انجام نشد.');
+            } else {
+              if (!calculate(false)) throw new Error('بازیابی محاسبه انجام نشد.');
+              setEstimate(data.id, data.project_name);
+              showStatus(editStatus, 'محاسبه با نرخ‌های ذخیره‌شده برای ویرایش باز شد.', 'success');
+              projectName.focus();
+              previousInputs = null;
+            }
+            showStatus(listStatus, '', '');
+          } finally {
+            if (previousInputs) {
+              savedRates = previousRates;
+              applyInputs(previousInputs);
+              result.innerHTML = previousResult;
+              frame = form.querySelector('[data-flexi-frame]');
+            }
+          }
+        }).catch(function (error) {
+          if (popup) popup.close();
+          showStatus(listStatus, error.message, 'error');
+        }).finally(function () { busyEstimate = button.disabled = false; });
+      });
+
+      estimates.querySelectorAll('[data-flexi-estimate-page]').forEach(function (button) {
+        button.addEventListener('click', function () { loadEstimateList(page + Number(button.dataset.flexiEstimatePage)); });
+      });
+      search.addEventListener('input', function () {
+        window.clearTimeout(searchTimer);
+        clearSearch.hidden = !search.value.trim();
+        searchTimer = window.setTimeout(function () { loadEstimateList(1); }, 400);
+      });
+      clearSearch.addEventListener('click', function () {
+        window.clearTimeout(searchTimer);
+        search.value = '';
+        clearSearch.hidden = true;
+        loadEstimateList(1);
+        search.focus();
+      });
+      loadEstimateList(1);
+    }
+
     setupRatesAutosave({
       kind: 'flexi',
       action: 'zigurat_save_flexi_rates',
@@ -1551,11 +1845,7 @@
         roll_widths: function (value) { return normalize(value).trim(); }
       },
       calculator: form,
-      datasetMap: {
-        flex_rate: 'flexRate', roll_widths: 'rollWidths', separator_rate: 'separatorRate',
-        core_branch_rate: 'coreBranchRate', tape_rate: 'tapeRate', clip_rate: 'clipRate', cover_branch_rate: 'coverBranchRate',
-        installer_rate: 'installerRate', iron_price_per_kg: 'ironPricePerKg'
-      },
+      datasetMap: rateFields,
       afterSave: function () { calculate(false); }
     });
 
@@ -1583,6 +1873,13 @@
       input.addEventListener('input', function () { calculate(false); });
       input.addEventListener('change', function () { calculate(false); });
     });
+    ['length', 'width'].forEach(function (name) {
+      field(name).addEventListener('input', scheduleValuesSave);
+      field(name).addEventListener('change', saveLastValues);
+    });
+    window.addEventListener('pagehide', function () {
+      if (saveTimer !== null) saveLastValues();
+    });
     ['iron_branch_weight', 'bracing_iron_branch_weight', 'freight', 'profit_percent', 'insurance_percent', 'tax_percent'].forEach(function (name) {
       var input = field(name);
       input.addEventListener('input', function () {
@@ -1592,6 +1889,7 @@
         if (input.value.trim() !== '') saveLastValues();
       });
     });
+    calculate(false);
   }
 
   initLightbox();

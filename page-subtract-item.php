@@ -236,7 +236,7 @@ get_header();
                         <?php endforeach; endforeach; ?>
                     </select>
                     <label for="inventory-project">پروژه مصرف‌کننده *</label>
-                    <select id="inventory-project" name="project_id" required>
+                    <select id="inventory-project" name="project_id" data-project-options required>
                         <option value="">انتخاب پروژه</option>
                         <?php if ($project_groups['public']): ?>
                             <optgroup label="پروژه‌های سایت">

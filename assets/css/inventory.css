@@ -333,6 +333,16 @@
 }
 .inventory-filters input,
 .inventory-filters select { margin: 0; }
+.inventory-project-picker { position: relative; display: block; min-width: 0; }
+.inventory-project-picker::after { content: ''; position: absolute; inset-inline-end: 15px; inset-block-start: 20px; width: 7px; height: 7px; border: solid #76530b; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+.inventory-project-picker input { padding-inline-end: 36px; }
+.inventory-project-picker input::-webkit-search-cancel-button { display: none; }
+.inventory-project-picker__options { position: absolute; z-index: 20; inset-inline: 0; inset-block-start: 50px; display: grid; max-height: 240px; overflow-y: auto; padding: 5px; background: #fff; border: 1px solid #d8c8a9; border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,.12); }
+.inventory-project-picker__options[hidden] { display: none; }
+.inventory-project-picker__options > span { display: block; padding: 8px 10px; overflow-wrap: anywhere; }
+.inventory-project-picker__options [role="option"] { cursor: pointer; border-radius: 5px; }
+.inventory-project-picker__options [role="option"]:is(:hover, .is-active, [aria-selected="true"]) { background: #fff4d8; color: #60430b; }
+.inventory-card:has(.inventory-project-picker [aria-expanded="true"]) { overflow: visible; }
 .inventory-filters .inventory-checkbox,
 .inventory-filters .inventory-availability-filter {
   display: flex;

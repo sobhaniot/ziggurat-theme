@@ -1005,30 +1005,64 @@ function zigurat_crm_check_due_reminders()
 }
 add_action('zigurat_crm_check_due_reminders', 'zigurat_crm_check_due_reminders');
 
-function zigurat_crm_serve_service_worker()
+function zigurat_crm_notifications_url()
 {
-    if (isset($_GET['zigurat_manager_manifest'])) {
+    return home_url('/zigurat-notifications/');
+}
+
+function zigurat_crm_serve_notifications_app()
+{
+    $app_url = zigurat_crm_notifications_url();
+    $app_path = wp_parse_url($app_url, PHP_URL_PATH);
+    $path = wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+    if (!is_string($path) || untrailingslashit($path) !== untrailingslashit($app_path)) {
+        return;
+    }
+    if ($path !== $app_path) {
+        wp_safe_redirect($app_url);
+        exit;
+    }
+
+    status_header(200);
+    nocache_headers();
+    $logo = get_template_directory_uri() . '/assets/images/zigurat-logo.svg';
+    $manifest_url = add_query_arg('manifest', '1', $app_url);
+    if (isset($_GET['manifest'])) {
         header('Content-Type: application/manifest+json; charset=utf-8');
-        header('Cache-Control: public, max-age=3600');
         echo wp_json_encode(array(
-            'name' => 'مدیریت زیگورات',
-            'short_name' => 'زیگورات',
-            'start_url' => zigurat_crm_url(),
-            'scope' => home_url('/'),
+            'id' => $app_path,
+            'name' => 'اعلان‌های زیگورات',
+            'short_name' => 'اعلان زیگورات',
+            'start_url' => $app_url,
+            'scope' => $app_url,
             'display' => 'standalone',
             'background_color' => '#f8f5ee',
             'theme_color' => '#211e19',
             'dir' => 'rtl',
             'lang' => 'fa',
-            'icons' => array(array(
-                'src' => get_template_directory_uri() . '/assets/images/zigurat-logo.svg',
-                'sizes' => 'any',
-                'type' => 'image/svg+xml',
-                'purpose' => 'any maskable',
-            )),
+            'icons' => array(array('src' => $logo, 'sizes' => 'any', 'type' => 'image/svg+xml')),
         ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }
+
+    $push_config = null;
+    if (zigurat_is_manager()) {
+        $keys = zigurat_crm_vapid_keys();
+        $push_config = array(
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'pushNonce' => wp_create_nonce('zigurat_crm'),
+            'vapidPublicKey' => (string) ($keys['public'] ?? ''),
+            'serviceWorkerUrl' => add_query_arg('zigurat_manager_sw', 'notifications', home_url('/')),
+            'serviceWorkerScope' => $app_path,
+        );
+    }
+    require get_template_directory() . '/template-parts/notification-app.php';
+    exit;
+}
+add_action('template_redirect', 'zigurat_crm_serve_notifications_app', -1);
+
+function zigurat_crm_serve_service_worker()
+{
     if (!isset($_GET['zigurat_manager_sw'])) {
         return;
     }
@@ -1038,19 +1072,22 @@ function zigurat_crm_serve_service_worker()
     $icon_url = esc_js(get_template_directory_uri() . '/assets/images/zigurat-logo.svg');
     $badge_url = esc_js(get_template_directory_uri() . '/assets/images/zigurat-notification-badge.svg');
     $manager_url = esc_js(zigurat_crm_url());
-    echo "self.addEventListener('push',function(event){var data={};try{data=event.data.json();}catch(e){data={title:'پیگیری مشتری',body:event.data?event.data.text():''};}event.waitUntil(self.registration.showNotification(data.title||'پیگیری مشتری',{body:data.body||'',icon:'{$icon_url}',badge:'{$badge_url}',tag:data.tag||'zigurat-crm',renotify:true,data:{url:data.url||'{$manager_url}'}}));});self.addEventListener('notificationclick',function(event){event.notification.close();var url=event.notification.data&&event.notification.data.url?event.notification.data.url:'{$manager_url}';event.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(function(items){for(var i=0;i<items.length;i++){if('focus' in items[i]){items[i].navigate(url);return items[i].focus();}}return clients.openWindow(url);}));});";
+    echo "self.addEventListener('push',function(event){var data={};try{data=event.data.json();}catch(e){data={title:'پیگیری مشتری',body:event.data?event.data.text():''};}event.waitUntil(self.registration.showNotification(data.title||'پیگیری مشتری',{body:data.body||'',icon:'{$icon_url}',badge:'{$badge_url}',tag:data.tag||'zigurat-crm',renotify:true,data:{url:data.url||'{$manager_url}'}}));});";
+    if ($_GET['zigurat_manager_sw'] === 'notifications') {
+        $app_url = wp_json_encode(zigurat_crm_notifications_url(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+        echo "const appUrl={$app_url};self.addEventListener('notificationclick',function(event){event.notification.close();event.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(function(items){const app=items.find(function(item){return item.url===appUrl;});return app?app.focus():clients.openWindow(appUrl);}));});";
+    } else {
+        echo "self.addEventListener('notificationclick',function(event){event.notification.close();var url=event.notification.data&&event.notification.data.url?event.notification.data.url:'{$manager_url}';event.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(function(items){for(var i=0;i<items.length;i++){if('focus' in items[i]){items[i].navigate(url);return items[i].focus();}}return clients.openWindow(url);}));});";
+    }
     exit;
 }
 add_action('template_redirect', 'zigurat_crm_serve_service_worker', 0);
 
-function zigurat_crm_manifest_head()
+function zigurat_crm_theme_color_head()
 {
     if (!(is_page('login') || is_page_template('page-login.php'))) {
         return;
     }
-    echo '<link rel="manifest" href="' . esc_url(add_query_arg('zigurat_manager_manifest', '1', home_url('/'))) . '">';
     echo '<meta name="theme-color" content="#211e19">';
-    echo '<meta name="apple-mobile-web-app-capable" content="yes">';
-    echo '<meta name="apple-mobile-web-app-title" content="زیگورات">';
 }
-add_action('wp_head', 'zigurat_crm_manifest_head', 5);
+add_action('wp_head', 'zigurat_crm_theme_color_head', 5);

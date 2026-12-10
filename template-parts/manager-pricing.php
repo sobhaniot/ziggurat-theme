@@ -306,10 +306,11 @@ $pricing_url = add_query_arg('manager-section', 'pricing', zigurat_manager_login
                 data-installer-rate="<?php echo esc_attr((int) $settings['installer_rate']); ?>"
                 data-iron-price-per-kg="<?php echo esc_attr((int) $settings['iron_price_per_kg']); ?>"
                 data-ajax-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
+                data-estimates-nonce="<?php echo esc_attr(wp_create_nonce('zigurat_pricing_estimates')); ?>"
                 data-values-nonce="<?php echo esc_attr(wp_create_nonce('zigurat_flexi_last_values')); ?>">
                 <div class="manager-flexi-fields">
-                    <label>طول تابلو (متر) *<input name="length" type="text" inputmode="decimal" placeholder="مثلاً ۶.۵" required></label>
-                    <label>ارتفاع تابلو (متر) *<input name="width" type="text" inputmode="decimal" placeholder="مثلاً ۱.۲" required></label>
+                    <label>طول تابلو (سانتی‌متر) *<input name="length" type="text" inputmode="decimal" value="<?php echo $last_values['length_cm'] > 0 ? esc_attr($last_values['length_cm']) : ''; ?>" placeholder="مثلاً ۶۵۰" required></label>
+                    <label>عرض تابلو (سانتی‌متر) *<input name="width" type="text" inputmode="decimal" value="<?php echo $last_values['width_cm'] > 0 ? esc_attr($last_values['width_cm']) : ''; ?>" placeholder="مثلاً ۱۲۰" required></label>
                     <label>اضافه چاپ فلکسی از هر طرف
                         <select name="flex_margin_cm">
                             <?php foreach (array(7, 8, 9, 10) as $margin_cm): ?><option value="<?php echo esc_attr($margin_cm); ?>" <?php selected((float) $last_values['flex_margin_cm'], $margin_cm); ?>><?php echo esc_html(number_format_i18n($margin_cm)); ?> سانتی‌متر</option><?php endforeach; ?>
@@ -335,9 +336,14 @@ $pricing_url = add_query_arg('manager-section', 'pricing', zigurat_manager_login
                 </div>
                 <small class="manager-pricing-autosave">مقدار اضافه چاپ فلکسی، نوع و وزن شاخه آهن فریم و مهار، کرایه، سود، بیمه و مالیات به‌صورت خودکار ذخیره می‌شوند. طول مهار مخصوص همین محاسبه است.</small>
                 <div class="manager-pricing-formula"><strong>منطق آهن‌کشی:</strong> برای طول بیشتر از ۱٫۵ متر، تودلی‌ها با فاصله حداکثر یک متر و برای ارتفاع بیشتر از ۲ متر با فاصله حداکثر دو متر محاسبه می‌شوند. آهن مهار از طول واردشده محاسبه می‌شود؛ فریم و مهار هر دو به شاخه‌های ۶ متری رو به بالا گرد می‌شوند.</div>
-                <button class="manager-pricing-calculate" type="submit">محاسبه قیمت فلکسی</button>
                 <div class="manager-pricing-error" data-flexi-error role="alert" hidden></div>
                 <section class="manager-pricing-result manager-pricing-result--flexi" data-flexi-result aria-live="polite">
+                    <figure class="manager-flexi-frame" data-flexi-frame hidden>
+                        <figcaption>نمای روبه‌روی آهن‌کشی فریم</figcaption>
+                        <div class="manager-flexi-frame__outline" data-flexi-frame-outline aria-hidden="true"></div>
+                        <p data-flexi-frame-dimensions></p>
+                        <p data-flexi-frame-members></p>
+                    </figure>
                     <div><span>مساحت واقعی تابلو</span><strong data-flexi-area>—</strong></div>
                     <div><span>محیط تابلو</span><strong data-flexi-perimeter>—</strong></div>
                     <div><span>چاپ فلکسی</span><strong data-flexi-plan>—</strong></div>
@@ -346,20 +352,40 @@ $pricing_url = add_query_arg('manager-section', 'pricing', zigurat_manager_login
                     <div><span>چسب دوطرفه</span><strong data-flexi-tape>—</strong></div>
                     <div><span>کلیپس هر ۱۵ سانتی‌متر</span><strong data-flexi-clips>—</strong></div>
                     <div><span>کاور و پرت آن</span><strong data-flexi-cover>—</strong></div>
-                    <div><span>هزینه نصاب</span><strong data-flexi-installer>۰ ریال</strong></div>
+                    <div data-flexi-price-row><span>هزینه نصاب</span><strong data-flexi-installer>۰ ریال</strong></div>
                     <div><span>تودلی‌های فریم</span><strong data-flexi-braces>—</strong></div>
                     <div><span>آهن فریم تابلو</span><strong data-flexi-iron>—</strong></div>
                     <div><span>مصرف آهن فریم در هر مترمربع</span><strong data-flexi-iron-unit>—</strong></div>
                     <div><span>آهن مهار تابلو</span><strong data-flexi-bracing-iron>در نظر گرفته نشده</strong></div>
-                    <div><span>کرایه</span><strong data-flexi-freight>۰ ریال</strong></div>
-                    <div><span>جمع هزینه پایه</span><strong data-flexi-base>۰ ریال</strong></div>
-                    <div><span>مبلغ سود</span><strong data-flexi-profit>۰ ریال</strong></div>
-                    <div><span>مبلغ بیمه</span><strong data-flexi-insurance>۰ ریال</strong></div>
-                    <div><span>مبلغ مالیات</span><strong data-flexi-tax>۰ ریال</strong></div>
-                    <div><span>قیمت نهایی هر مترمربع</span><strong data-flexi-unit>۰ ریال</strong></div>
-                    <div class="manager-pricing-result__final"><span>قیمت نهایی تابلو فلکسی</span><strong data-flexi-final>۰ ریال</strong></div>
+                    <div data-flexi-price-row><span>کرایه</span><strong data-flexi-freight>۰ ریال</strong></div>
+                    <div data-flexi-price-row><span>جمع هزینه پایه</span><strong data-flexi-base>۰ ریال</strong></div>
+                    <div data-flexi-price-row><span>مبلغ سود</span><strong data-flexi-profit>۰ ریال</strong></div>
+                    <div data-flexi-price-row><span>مبلغ بیمه</span><strong data-flexi-insurance>۰ ریال</strong></div>
+                    <div data-flexi-price-row><span>مبلغ مالیات</span><strong data-flexi-tax>۰ ریال</strong></div>
+                    <div data-flexi-price-row><span>قیمت نهایی هر مترمربع</span><strong data-flexi-unit>۰ ریال</strong></div>
+                    <div class="manager-pricing-result__final" data-flexi-price-row><span>قیمت نهایی تابلو فلکسی</span><strong data-flexi-final>۰ ریال</strong></div>
                 </section>
+                <div class="manager-pricing-estimate-editor">
+                    <label>نام پروژه برای ذخیره این محاسبه
+                        <input type="text" name="estimate_project_name" maxlength="180" placeholder="مثلاً تابلو فلکسی فروشگاه">
+                        <small data-flexi-estimate-mode>به‌عنوان یک برآورد جدید ذخیره می‌شود.</small>
+                    </label>
+                    <div class="manager-pricing-estimate-editor__actions">
+                        <button type="button" data-flexi-estimate-save>ذخیره محاسبه</button>
+                        <button type="button" data-flexi-estimate-new hidden>ایجاد نسخه جدید</button>
+                        <button type="button" data-flexi-print="customer">چاپ مشتری بدون قیمت</button>
+                        <button type="button" data-flexi-print="internal">چاپ داخلی با قیمت</button>
+                    </div>
+                </div>
+                <p class="manager-pricing-estimates__status" data-flexi-estimate-status role="status"></p>
             </form>
         </div>
+        <section class="manager-pricing-estimates no-print" data-flexi-estimates>
+            <header><div><span>سوابق قیمت‌گذاری</span><h3>برآوردهای فلکسی ذخیره‌شده</h3></div><strong data-flexi-estimate-count></strong></header>
+            <div class="manager-pricing-estimates__toolbar"><label>جستجو در نام پروژه<input type="search" data-flexi-estimate-search placeholder="نام پروژه را بنویسید…" autocomplete="off"></label><button type="button" data-flexi-estimate-clear hidden>پاک‌کردن جستجو</button></div>
+            <div class="manager-pricing-estimates__list" data-flexi-estimate-list></div>
+            <p class="manager-pricing-estimates__status" data-flexi-estimate-list-status role="status"></p>
+            <nav class="manager-pricing-estimates__pagination" aria-label="صفحه‌بندی برآوردهای فلکسی"><button type="button" data-flexi-estimate-page="-1" disabled>صفحه قبل</button><span data-flexi-estimate-page-label></span><button type="button" data-flexi-estimate-page="1" disabled>صفحه بعد</button></nav>
+        </section>
     <?php endif; ?>
 </section>

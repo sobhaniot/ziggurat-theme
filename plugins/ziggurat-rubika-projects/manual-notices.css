@@ -1,0 +1,29 @@
+.ziggurat-manual-dialog{font-family:inherit;direction:rtl;box-sizing:border-box;width:min(640px,94vw);max-height:88vh;overflow:auto;border:1px solid #c89b3c;border-radius:18px;background:#f5f1e8;color:#242522;padding:22px}
+.ziggurat-manual-dialog::backdrop{background:rgba(0,0,0,.55)}
+.ziggurat-manual-dialog header,.ziggurat-manual-dialog footer,.ziggurat-manual-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ziggurat-manual-dialog h3{margin:0}.ziggurat-manual-dialog p{font-size:14px;line-height:1.9}
+.ziggurat-manual-dialog button{font:inherit;border:1px solid #c89b3c;border-radius:9px;background:white;color:#242522;padding:7px 12px;cursor:pointer}
+.ziggurat-manual-dialog [data-send]{background:#c89b3c}.ziggurat-manual-dialog button:disabled{opacity:.5;cursor:default}
+.ziggurat-manual-dialog [data-targets]{margin-block:16px;display:grid;gap:8px}
+.ziggurat-manual-dialog [data-targets] label,.ziggurat-manual-dialog [data-repeat]{background:white;border-radius:10px;padding:12px;line-height:1.8}
+.ziggurat-manual-dialog [hidden]{display:none!important}.ziggurat-manual-dialog input{margin-inline-end:8px}
+.ziggurat-manual-dialog .is-error{color:#ad2828;background:#fff1f1;padding:10px;border:1px solid #ad2828;border-radius:8px}
+.ziggurat-manual-open{overflow:hidden}
+
+.ziggurat-project-notice-actions{display:flex;flex-direction:column;align-items:stretch;gap:5px;flex-shrink:0}
+.ziggurat-project-notice-actions button{margin:0;white-space:nowrap}
+dialog.ziggurat-manual-dialog{position:fixed;inset:0;margin:auto!important;transform:none;max-height:calc(100dvh - 40px);padding:20px}
+.ziggurat-manual-dialog [data-status]{display:block;margin:16px 0;padding:0 4px;line-height:1.9;clear:both}
+.ziggurat-manual-dialog [data-status]:empty{display:none}
+.ziggurat-manual-dialog [data-repeat]{display:block;margin-block:12px}
+.ziggurat-manual-dialog footer{margin-block-start:16px}
+.ziggurat-manual-dialog [data-status].is-error{padding:10px}
+
+.manager-project-form.has-manual-notices > footer{padding:14px 20px}
+.manager-project-form.has-manual-notices .manager-project-form__footer-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.manager-project-form.has-manual-notices .manager-project-form__destructive-actions{display:contents}
+.manager-project-form.has-manual-notices .manager-project-form__destructive-actions[hidden]{display:none}
+.manager-project-form.has-manual-notices > footer button{box-sizing:border-box;min-width:0;min-height:44px;height:44px;margin:0;padding:8px 14px;white-space:nowrap;line-height:1.4;font-size:13px}
+.manager-project-form.has-manual-notices > footer .manager-project-form__save{min-width:130px}
+.manager-project-form.has-manual-notices > footer [data-manual-notice]{margin-inline-start:auto}
+@media(max-width:600px){.manager-project-form.has-manual-notices > footer button{flex:1 1 auto}.manager-project-form.has-manual-notices > footer [data-manual-notice]{margin-inline-start:0}}

@@ -950,7 +950,7 @@ function zigurat_invoice_save($data)
     }
     if (!$existing && $copied_from_invoice_id) {
         $copy_source = zigurat_invoice_get($copied_from_invoice_id);
-        if (!$copy_source || $copy_source->brand !== $brand || $copy_source->document_type !== $type) {
+        if (!$copy_source || $copy_source->document_type !== $type) {
             return new WP_Error('invalid_copy_source', 'فاکتور مبدأ برای کپی معتبر نیست.');
         }
     }

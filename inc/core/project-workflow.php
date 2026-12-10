@@ -759,6 +759,7 @@ function zigurat_workflow_project_record($project)
         'work_items' => zigurat_workflow_project_work_items($project->ID),
         'notes' => (string) get_post_meta($project->ID, '_zigurat_work_project_notes', true),
         'address' => (string) get_post_meta($project->ID, '_zigurat_work_project_address', true),
+        'location_url' => (string) get_post_meta($project->ID, '_zigurat_work_project_location_url', true),
         'execution_site' => (string) get_post_meta($project->ID, '_zigurat_work_project_execution_site', true),
         'photo' => reset($photo_urls) ?: '',
         'photos' => array((string) ($photo_urls[0] ?? ''), (string) ($photo_urls[1] ?? '')),
@@ -1177,6 +1178,11 @@ function zigurat_workflow_project_save_from_request($data)
         return new WP_Error('not_found', 'پروژه موردنظر پیدا نشد.');
     }
     $title = sanitize_text_field(wp_unslash((string) ($data['title'] ?? '')));
+    $location_url = trim((string) wp_unslash($data['location_url'] ?? ''));
+    if ($location_url !== '' && (strlen($location_url) > 2000 || !wp_http_validate_url($location_url)
+        || wp_parse_url($location_url, PHP_URL_SCHEME) !== 'https')) {
+        return new WP_Error('invalid_location_url', 'لینک موقعیت باید یک آدرس معتبر HTTPS باشد.');
+    }
     if ($title === '') {
         return new WP_Error('missing_title', 'نام پروژه را وارد کنید.');
     }
@@ -1236,6 +1242,9 @@ function zigurat_workflow_project_save_from_request($data)
     }
     if (array_key_exists('address', $data)) {
         update_post_meta($result, '_zigurat_work_project_address', sanitize_textarea_field(wp_unslash((string) $data['address'])));
+    }
+    if (array_key_exists('location_url', $data)) {
+        update_post_meta($result, '_zigurat_work_project_location_url', esc_url_raw($location_url, ['https']));
     }
     $duplicate_project_ids = array();
     foreach ($proforma_ids as $document_id) {

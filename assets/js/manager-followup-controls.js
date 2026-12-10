@@ -413,8 +413,9 @@ function request(action,data){data.set('action',action);data.set('nonce',config.
   var pushButton = root.querySelector('[data-crm-push]');
   if (pushButton) pushButton.addEventListener('click', function () { enablePush(pushButton); });
   if (pushButton && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'granted') {
-    navigator.serviceWorker.getRegistration(config.serviceWorkerScope || '/').then(function (registration) {
-      if (!registration) return null;
+    var scope = new URL(config.serviceWorkerScope || '/', window.location.href).href;
+    navigator.serviceWorker.getRegistration(scope).then(function (registration) {
+      if (!registration || registration.scope !== scope) return null;
       return registration.pushManager.getSubscription();
     }).then(function (subscription) {
       if (!subscription) return;

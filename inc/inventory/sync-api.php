@@ -47,6 +47,34 @@ add_action('edit_user_profile_update', 'zigurat_inventory_sync_save_user_profile
 add_action('personal_options_update', 'zigurat_inventory_sync_save_user_profile');
 
 add_action('rest_api_init', static function () {
+    register_rest_route('zigurat-inventory/v1', '/previous', array(
+        'methods' => 'POST',
+        'permission_callback' => 'zigurat_inventory_sync_manager_access',
+        'callback' => static function ($request) {
+            global $wpdb;
+            $keys = $request->get_json_params()['keys'] ?? null;
+            if (!is_array($keys) || !$keys || count($keys) > 100) {
+                return new WP_Error('invalid_keys', 'تعداد شناسه‌ها نامعتبر است.', array('status' => 400));
+            }
+            foreach ($keys as $key) {
+                if (!is_string($key) || !preg_match('/^[a-f0-9]{64}$/D', $key)) {
+                    return new WP_Error('invalid_key', 'شناسه نامعتبر است.', array('status' => 400));
+                }
+            }
+            $slots = implode(',', array_fill(0, count($keys), '%s'));
+            $transactions = zigurat_inventory_transactions_table_name();
+            $inventory = zigurat_inventory_table_name();
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT t.source_key,t.id,t.quantity,t.action,t.project_name,t.reversed_by_transaction_id,i.product_id
+                 FROM {$transactions} t LEFT JOIN {$inventory} i ON i.id=t.inventory_id WHERE t.source_key IN ($slots)",
+                array_values($keys)
+            ));
+            if ($wpdb->last_error) {
+                return new WP_Error('read_failed', 'خواندن سوابق انبار ناموفق بود.', array('status' => 500));
+            }
+            return array('previous' => $rows);
+        },
+    ));
     register_rest_route('zigurat-inventory/v1', '/catalog', array(
         'methods' => 'GET',
         'permission_callback' => 'zigurat_inventory_sync_manager_access',
@@ -232,6 +260,12 @@ function zigurat_inventory_sync_from_excel(WP_REST_Request $request)
             "SELECT t.*, i.product_id FROM {$transactions_table} t LEFT JOIN {$inventory_table} i ON i.id = t.inventory_id WHERE t.source_key = %s LIMIT 1 FOR UPDATE",
             $row['source_key']
         ));
+        $active_id = $existing && empty($existing->reversed_by_transaction_id) ? (int) $existing->id : 0;
+        if (isset($row['expected_id']) && (int) $row['expected_id'] !== $active_id
+            && !($active_id && hash_equals((string) $existing->source_hash, $row['source_hash']))) {
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('stale_preview', 'سند انبار تغییر کرده است. پیش‌نمایش را تازه کنید.', array('status' => 409));
+        }
         if ($existing && (int) ($row['identity_version'] ?? 0) === 2) {
             $same = (int) $existing->product_id === (int) $row['product_id']
                 && $existing->action === $row['action']
@@ -251,9 +285,16 @@ function zigurat_inventory_sync_from_excel(WP_REST_Request $request)
         }
         if ($existing && empty($existing->reversed_by_transaction_id)
             && !hash_equals((string) $existing->source_hash, (string) $row['source_hash'])) {
+            $changes = array();
+            foreach (array('product_id' => 'کد کالا', 'quantity' => 'تعداد', 'action' => 'عملیات', 'project_name' => 'پروژه') as $field => $label) {
+                $old = (string) $existing->$field;
+                $new = sanitize_text_field($row[$field] ?? '');
+                if ($field === 'quantity' && abs((float) $old - (float) $new) < 0.00001) continue;
+                if ($old !== $new) $changes[] = $label . ' از «' . $old . '» به «' . $new . '»';
+            }
             $reversal = zigurat_inventory_reverse_transaction_internal(
                 (int) $existing->id,
-                'اصلاح خودکار ردیف اکسل؛ ابطال سند قبلی و ثبت سند جایگزین',
+                'اصلاح از اکسل، سند ' . $active_id . '، ' . implode('، ', $changes),
                 true
             );
             if (is_wp_error($reversal)) {

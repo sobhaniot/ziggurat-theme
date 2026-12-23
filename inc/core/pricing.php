@@ -54,7 +54,7 @@ function zigurat_get_lightbox_pricing_settings()
         'smd_voltage' => 12,
         'transformer_reserve_percent' => 20,
         'wire_rate' => 0,
-        'angle_perimeter_rate' => 0,
+        'corner_connector_rate' => 0,
         'transformer_60_rate' => 0,
         'transformer_100_rate' => 0,
         'transformer_120_rate' => 0,
@@ -73,7 +73,7 @@ function zigurat_save_lightbox_pricing_settings($data)
         return new WP_Error('forbidden', 'دسترسی به تنظیمات محاسبه قیمت مجاز نیست.');
     }
     $settings = zigurat_get_lightbox_pricing_settings();
-    foreach (array('textile_sqm_rate','stitching_perimeter_rate','mdf_sqm_rate','pvc_sqm_rate','frameless_bar_rate','smd_bar_rate','wire_rate','angle_perimeter_rate') as $key) {
+    foreach (array('textile_sqm_rate','stitching_perimeter_rate','mdf_sqm_rate','pvc_sqm_rate','frameless_bar_rate','smd_bar_rate','wire_rate','corner_connector_rate') as $key) {
         $settings[$key] = zigurat_pricing_money($data[$key] ?? 0);
     }
     foreach (array('frameless_bar_length','smd_current_per_bar') as $key) {
@@ -258,7 +258,10 @@ function zigurat_calculate_lightbox_price($data, $settings = null)
             $transformer_cost += $quantity * $transformer_types[$type_index]['rate'];
         }
     }
-    $angle = (int) round($perimeter * (int) ($settings['angle_perimeter_rate'] ?? 0));
+    $corner_connector_count = 4;
+    $corner_connector_count += $length > $bar_length ? 2 : 0;
+    $corner_connector_count += $width > $bar_length ? 2 : 0;
+    $corner_connectors = $corner_connector_count * (int) ($settings['corner_connector_rate'] ?? 0);
     $wire_length = $length + $width;
     $wire = (int) round($wire_length * (int) ($settings['wire_rate'] ?? 0));
     $installation_mode = sanitize_key($data['installation_mode'] ?? 'fixed');
@@ -267,7 +270,7 @@ function zigurat_calculate_lightbox_price($data, $settings = null)
     $installation = $installation_mode === 'perimeter' ? (int) round($perimeter * $installation_input) : $installation_input;
     $travel = zigurat_pricing_money($data['travel'] ?? 0);
     $profit_percent = min(1000, zigurat_pricing_decimal($data['profit_percent'] ?? 0));
-    $base_price = $textile + $stitching + $mdf + $pvc + $frameless + $smd + $transformer_cost + $wire + $angle + $installation + $travel;
+    $base_price = $textile + $stitching + $mdf + $pvc + $frameless + $smd + $transformer_cost + $wire + $corner_connectors + $installation + $travel;
     $subtotal = $base_price;
     $profit_amount = (int) round($subtotal * $profit_percent / 100);
 
@@ -295,7 +298,8 @@ function zigurat_calculate_lightbox_price($data, $settings = null)
         'transformer' => $transformer_cost,
         'wire_length_m' => $wire_length,
         'wire' => $wire,
-        'angle' => $angle,
+        'corner_connector_count' => $corner_connector_count,
+        'corner_connectors' => $corner_connectors,
         'installation_mode' => $installation_mode,
         'installation_rate_or_amount' => $installation_input,
         'installation' => $installation,

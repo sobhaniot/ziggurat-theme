@@ -270,12 +270,12 @@
     }
 
     function calculate(shouldFocus) {
-      var length = decimal(field('length').value);
-      var width = decimal(field('width').value);
+      var length = decimal(field('length').value) / 100;
+      var width = decimal(field('width').value) / 100;
       var error = form.querySelector('[data-pricing-error]');
       if (length <= 0 || width <= 0) {
         if (shouldFocus) {
-          error.textContent = 'طول و عرض را با عددی بیشتر از صفر وارد کنید.';
+          error.textContent = 'طول و عرض را به سانتی‌متر و با عددی بیشتر از صفر وارد کنید.';
           error.hidden = false;
         }
         return false;
@@ -307,12 +307,15 @@
       var transformerPlan = planTransformers(transformerRequiredWatts);
       var wireMeters = length + width;
       var wireCost = Math.round(wireMeters * money(getRate('wire_rate')));
-      var angleCost = Math.round(perimeter * money(getRate('angle_perimeter_rate')));
+      var cornerConnectorCount = 4;
+      cornerConnectorCount += length > frameLength ? 2 : 0;
+      cornerConnectorCount += width > frameLength ? 2 : 0;
+      var cornerConnectorCost = cornerConnectorCount * money(getRate('corner_connector_rate'));
       var installationMode = field('installation_mode').value === 'perimeter' ? 'perimeter' : 'fixed';
       var installationInput = money(field('installation').value);
       var installation = installationMode === 'perimeter' ? Math.round(perimeter * installationInput) : installationInput;
       var travel = money(field('travel').value);
-      var subtotal = textile + stitching + mdf + pvc + frameCost + smdCost + transformerPlan.cost + wireCost + angleCost + installation + travel;
+      var subtotal = textile + stitching + mdf + pvc + frameCost + smdCost + transformerPlan.cost + wireCost + cornerConnectorCost + installation + travel;
       var profitPercent = Math.min(1000, decimal(field('profit_percent').value));
       var profit = Math.round(subtotal * profitPercent / 100);
       var finalPrice = subtotal + profit;
@@ -326,7 +329,7 @@
       setText('[data-price-smd]', smdRows.toLocaleString('fa-IR') + ' ردیف × ' + formatMeasure(length) + ' متر؛ ' + smdBars.toLocaleString('fa-IR') + ' شاخهٔ یک‌متری؛ جریان ' + formatMeasure(smdCurrentTotal) + ' آمپر در ' + smdVoltage.toLocaleString('fa-IR') + ' ولت = ' + formatMoney(smdCost));
       setText('[data-price-transformer]', transformerLabel(transformerPlan));
       setText('[data-price-wire]', formatMeasure(wireMeters) + ' متر (یک طول + یک عرض) = ' + formatMoney(wireCost));
-      setText('[data-price-angle]', formatMeasure(perimeter) + ' متر محیط = ' + formatMoney(angleCost));
+      setText('[data-price-corner-connectors]', cornerConnectorCount.toLocaleString('fa-IR') + ' عدد = ' + formatMoney(cornerConnectorCost));
       setText('[data-price-installation]', formatMoney(installation) + (installationMode === 'perimeter' ? ' (' + formatMeasure(perimeter) + ' × ' + formatMoney(installationInput) + ')' : ' (کلی)'));
       setText('[data-price-travel]', formatMoney(travel));
       setText('[data-price-subtotal]', formatMoney(subtotal));
@@ -343,7 +346,7 @@
     setupRatesAutosave({
       kind: 'lightbox',
       action: 'zigurat_save_lightbox_rates',
-      fields: ['textile_sqm_rate','stitching_perimeter_rate','mdf_sqm_rate','pvc_sqm_rate','frameless_bar_rate','frameless_bar_length','smd_bar_rate','smd_current_per_bar','smd_voltage','transformer_reserve_percent','wire_rate','angle_perimeter_rate','transformer_60_rate','transformer_100_rate','transformer_120_rate','transformer_200_rate','transformer_300_rate','transformer_400_rate'],
+      fields: ['textile_sqm_rate','stitching_perimeter_rate','mdf_sqm_rate','pvc_sqm_rate','frameless_bar_rate','frameless_bar_length','smd_bar_rate','smd_current_per_bar','smd_voltage','transformer_reserve_percent','wire_rate','corner_connector_rate','transformer_60_rate','transformer_100_rate','transformer_120_rate','transformer_200_rate','transformer_300_rate','transformer_400_rate'],
       calculator: form,
       datasetMap: {},
       normalizers: {

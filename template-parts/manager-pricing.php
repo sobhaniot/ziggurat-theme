@@ -67,7 +67,7 @@ $pricing_url = add_query_arg('manager-section', 'pricing', zigurat_manager_login
                     <label>قیمت PVC هر مترمربع (ریال)<input name="pvc_sqm_rate" type="text" inputmode="numeric" data-money-input value="<?php echo esc_attr((int) $settings['pvc_sqm_rate']); ?>"></label>
                     <label>قیمت هر شاخه فریم‌لس (ریال)<input name="frameless_bar_rate" type="text" inputmode="numeric" data-money-input value="<?php echo esc_attr((int) $settings['frameless_bar_rate']); ?>"></label>
                     <label>طول شاخه فریم‌لس (متر)<input name="frameless_bar_length" type="text" inputmode="decimal" value="<?php echo esc_attr($settings['frameless_bar_length']); ?>"></label>
-                    <label>قیمت نبشی هر متر محیط (ریال)<input name="angle_perimeter_rate" type="text" inputmode="numeric" data-money-input value="<?php echo esc_attr((int) $settings['angle_perimeter_rate']); ?>"></label>
+                    <label>قیمت هر عدد کنجی (ریال)<input name="corner_connector_rate" type="text" inputmode="numeric" data-money-input value="<?php echo esc_attr((int) $settings['corner_connector_rate']); ?>"></label>
                     <label>قیمت شاخه SMD یک‌متری (ریال)<input name="smd_bar_rate" type="text" inputmode="numeric" data-money-input value="<?php echo esc_attr((int) $settings['smd_bar_rate']); ?>"></label>
                     <label>مصرف جریان هر شاخهٔ یک‌متری SMD (آمپر)<input name="smd_current_per_bar" type="text" inputmode="decimal" value="<?php echo esc_attr($settings['smd_current_per_bar']); ?>"><small>در ۱۲ ولت معمولاً حدود ۰٫۵ تا ۱٫۲ آمپر در متر دیده می‌شود؛ مقدار روی مشخصات همان ریسه را وارد کنید.</small></label>
                     <label>ولتاژ SMD (ولت)<select name="smd_voltage"><option value="12" <?php selected((int) $settings['smd_voltage'], 12); ?>>۱۲ ولت</option><option value="24" <?php selected((int) $settings['smd_voltage'], 24); ?>>۲۴ ولت</option></select></label>
@@ -85,8 +85,8 @@ $pricing_url = add_query_arg('manager-section', 'pricing', zigurat_manager_login
 
             <form class="manager-lightbox-calculator" data-lightbox-calculator data-rates="<?php echo esc_attr(wp_json_encode($settings)); ?>" data-ajax-url="<?php echo esc_url(admin_url('admin-ajax.php')); ?>" data-costs-nonce="<?php echo esc_attr(wp_create_nonce('zigurat_lightbox_last_costs')); ?>">
                 <div class="manager-lightbox-fields">
-                    <label>طول لایت‌باکس (متر) *<input name="length" type="text" inputmode="decimal" placeholder="مثلاً ۲.۴" required></label>
-                    <label>عرض لایت‌باکس (متر) *<input name="width" type="text" inputmode="decimal" placeholder="مثلاً ۱.۸" required></label>
+                    <label>طول لایت‌باکس (سانتی‌متر) *<input name="length" type="text" inputmode="decimal" placeholder="مثلاً ۲۴۰" required></label>
+                    <label>عرض لایت‌باکس (سانتی‌متر) *<input name="width" type="text" inputmode="decimal" placeholder="مثلاً ۱۸۰" required></label>
                     <label>روش محاسبه نصب<select name="installation_mode"><option value="fixed" <?php selected($last_costs['installation_mode'], 'fixed'); ?>>هزینه نصب کلی</option><option value="perimeter" <?php selected($last_costs['installation_mode'], 'perimeter'); ?>>براساس متر محیط</option></select></label>
                     <label><span data-lightbox-installation-label><?php echo $last_costs['installation_mode'] === 'perimeter' ? 'نرخ نصب هر متر محیط (ریال)' : 'هزینه نصب کلی (ریال)'; ?></span><input name="installation" type="text" inputmode="numeric" data-money-input value="<?php echo esc_attr((int) $last_costs['installation']); ?>"></label>
                     <label>فاصلهٔ بین شاخه‌های SMD (سانتی‌متر)<input name="smd_spacing_cm" type="text" inputmode="decimal" value="<?php echo esc_attr($last_costs['smd_spacing_cm']); ?>"><small>تعداد ردیف‌ها و شاخه‌های یک‌متری از این فاصله و ابعاد محاسبه می‌شود.</small></label>
@@ -95,7 +95,7 @@ $pricing_url = add_query_arg('manager-section', 'pricing', zigurat_manager_login
                     <label class="manager-lightbox-back-material">جنس پشت لایت‌باکس<select name="back_material"><option value="mdf" <?php selected($last_costs['back_material'], 'mdf'); ?>>MDF</option><option value="pvc" <?php selected($last_costs['back_material'], 'pvc'); ?>>PVC</option></select></label>
                 </div>
                 <small class="manager-pricing-autosave">آخرین مبلغ واردشده در هزینه‌های جانبی به‌صورت خودکار ذخیره می‌شود.</small>
-                <div class="manager-pricing-formula"><strong>مبنای برآورد:</strong> چاپ و پشت انتخاب‌شده (PVC یا MDF) براساس مترمربع؛ دوخت و نبشی براساس متر محیط؛ تعداد شاخهٔ فریم‌لس و پرت واقعی برش از ابعاد و طول شاخه محاسبه می‌شود؛ سیم به‌اندازهٔ یک طول و یک عرض؛ شاخه‌های SMD با فاصلهٔ نصب و ترانس براساس توان مصرفی همراه با درصد رزرو.</div>
+                <div class="manager-pricing-formula"><strong>مبنای برآورد:</strong> چاپ و پشت انتخاب‌شده (PVC یا MDF) براساس مترمربع؛ دوخت براساس متر محیط؛ کنجی چهار عدد برای گوشه‌ها و یک عدد برای هر ضلع بلندتر از طول شاخهٔ فریم‌لس در تنظیمات؛ تعداد شاخهٔ فریم‌لس و پرت واقعی برش از ابعاد و طول شاخه محاسبه می‌شود؛ سیم به‌اندازهٔ یک طول و یک عرض؛ شاخه‌های SMD با فاصلهٔ نصب و ترانس براساس توان مصرفی همراه با درصد رزرو.</div>
                 <div class="manager-pricing-error" data-pricing-error role="alert" hidden></div>
                 <section class="manager-pricing-result" data-pricing-result aria-live="polite">
                     <div><span>مساحت</span><strong data-price-area>—</strong></div>
@@ -108,7 +108,7 @@ $pricing_url = add_query_arg('manager-section', 'pricing', zigurat_manager_login
                     <div><span>مصرف SMD</span><strong data-price-smd>—</strong></div>
                     <div><span>ترانس پیشنهادی</span><strong data-price-transformer>—</strong></div>
                     <div><span>سیم</span><strong data-price-wire>—</strong></div>
-                    <div><span>نبشی</span><strong data-price-angle>—</strong></div>
+                    <div><span>کنجی</span><strong data-price-corner-connectors>—</strong></div>
                     <div><span>نصب</span><strong data-price-installation>—</strong></div>
                     <div><span>ایاب و ذهاب</span><strong data-price-travel>—</strong></div>
                     <div><span>جمع هزینه</span><strong data-price-subtotal>۰ ریال</strong></div>

@@ -482,6 +482,7 @@ body.invoice-row-sorting { cursor: grabbing !important; user-select: none; }
 .invoice-trash-restore-form button { min-height: 31px; padding: 5px 9px; border: 1px solid #4e9b70; border-radius: 6px; background: #eef9f2; color: #176238; font: inherit; font-weight: 800; cursor: pointer; }
 .invoice-trash-restore-form button:hover { border-color: #237447; background: #dcf2e5; }
 .invoice-trash-table tbody tr { background: #fafafa; }
+.invoice-editor-actions .invoice-convert-action,
 .invoice-list-table td:last-child .invoice-convert-action { border-color: #237447; background: #edf8f1; color: #176238; font-weight: 800; }
 .invoice-list-table td:last-child .invoice-converted-link { border-color: #5a6f94; background: #f0f4fb; color: #344c74; font-weight: 800; }
 .invoice-copy-menu { vertical-align: middle; }

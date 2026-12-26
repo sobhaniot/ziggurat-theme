@@ -212,6 +212,7 @@ if ($view === 'print' || $view === 'trash_print') {
     </head><body class="invoice-print-body" data-print-filename="<?php echo esc_attr($print_title); ?>">
         <div class="invoice-print-toolbar no-print">
             <?php if (!$print_is_trash): ?>
+
                 <section class="invoice-pdf-controls" aria-label="تنظیم و ساخت PDF">
                     <fieldset class="invoice-pdf-choices"><legend>جهت صفحه</legend><label><input type="radio" name="pdf_orientation" value="landscape" checked>افقی</label><label><input type="radio" name="pdf_orientation" value="portrait">عمودی</label></fieldset>
                     <div class="invoice-pdf-actions"><button type="button" data-pdf-generate>ساخت PDF</button><button type="button" data-pdf-print hidden>چاپ / دریافت PDF</button></div>
@@ -233,7 +234,7 @@ $copy_source = null;
 if ($editing_invoice) {
     $brand = $editing_invoice->brand;
     $document_type = $editing_invoice->document_type;
-    if ($view === 'form' && zigurat_invoice_is_locked($editing_invoice)) {
+    if ($view === 'form' && zigurat_invoice_is_locked($editing_invoice) && !zigurat_invoice_admin_edit_allowed($editing_invoice->id)) {
         $is_readonly_invoice = true;
     }
 } elseif ($from_proforma_id) {
@@ -442,7 +443,7 @@ get_header();
                 <?php if ($is_readonly_invoice): ?><div class="invoice-notice is-success">این فاکتور تسویه شده و فقط برای مشاهده باز شده است؛ اطلاعات آن قابل ویرایش نیست.</div><?php elseif ($correction_source): ?><div class="invoice-notice is-warning">در حال ساخت اصلاحیه برای فاکتور شماره <bdi class="invoice-number" dir="ltr"><?php echo esc_html(zigurat_invoice_object_number($correction_source)); ?></bdi> هستید. اطلاعات سند کپی شده؛ موارد اصلاحی را بررسی و سپس سند جدید را ذخیره کنید.</div><?php elseif ($branch_source): ?><div class="invoice-notice is-branch">در حال ساخت فرعی بعدی از سند شماره <bdi class="invoice-number" dir="ltr"><?php echo esc_html(zigurat_invoice_object_number($branch_source)); ?></bdi> هستید. اقلام و مشخصات سند کپی شده‌اند؛ شماره و مبلغ پرداخت‌شده برای انشعاب جدید هستند.</div><?php elseif ($source_proforma): ?><div class="invoice-notice is-success">اطلاعات پیش‌فاکتور شماره <bdi class="invoice-number" dir="ltr"><?php echo esc_html(zigurat_invoice_object_number($source_proforma)); ?></bdi> منتقل شد. تاریخ و اطلاعات را بررسی کنید؛ شماره فاکتور فقط پس از کلیک روی ذخیره ساخته می‌شود.</div><?php elseif ($copy_source): ?><div class="invoice-notice is-copy">در حال ساخت کپی از سند شماره <bdi class="invoice-number" dir="ltr"><?php echo esc_html(zigurat_invoice_object_number($copy_source)); ?></bdi> هستید. اقلام و مشخصات منتقل شده، اما شماره، تاریخ و وضعیت پرداخت سند جدید هستند.</div><?php elseif ($copy_origin): ?><div class="invoice-notice is-copy">این سند از سند شماره <a href="<?php echo esc_url(zigurat_invoice_page_url(array('view'=>'print','id'=>$copy_origin->id))); ?>" target="_blank" rel="noopener"><bdi class="invoice-number" dir="ltr"><?php echo esc_html(zigurat_invoice_object_number($copy_origin)); ?></bdi></a> کپی شده است.</div><?php elseif (!empty($_GET['invoice-status']) && $_GET['invoice-status']==='already-converted'): ?><div class="invoice-notice is-success">این فاکتور قبلاً از پیش‌فاکتور انتخاب‌شده ساخته شده است.</div><?php endif; ?>
                 <?php $can_manage_invoice_accounting = current_user_can('manage_options'); ?>
                 <form class="invoice-editor <?php echo $is_readonly_invoice ? 'invoice-editor--readonly' : ''; ?>" method="post" action="#invoice-save-result" autocomplete="off" data-invoice-editor data-invoice-readonly="<?php echo $is_readonly_invoice ? '1' : '0'; ?>" data-invoice-unsaved="<?php echo $form_error ? '1' : '0'; ?>">
-                    <?php wp_nonce_field('zigurat_save_invoice','invoice_nonce'); ?><input type="hidden" name="save_invoice" value="1"><input type="hidden" name="invoice_id" value="<?php echo $editing_invoice?(int)$editing_invoice->id:0; ?>"><input type="hidden" name="invoice_form_brand" value="<?php echo esc_attr($brand); ?>"><input type="hidden" name="invoice_form_document_type" value="<?php echo esc_attr($document_type); ?>"><?php if ($source_proforma): ?><input type="hidden" name="source_proforma_id" value="<?php echo (int) $source_proforma->id; ?>"><?php endif; ?><?php if ($branch_source): ?><input type="hidden" name="branch_source_id" value="<?php echo (int) $branch_source->id; ?>"><?php endif; ?><?php if ($correction_source): ?><input type="hidden" name="reference_invoice_id" value="<?php echo (int) $correction_source->id; ?>"><input type="hidden" name="tax_subject" value="correction"><?php endif; ?><?php if ($copy_source): ?><input type="hidden" name="copied_from_invoice_id" value="<?php echo (int) $copy_source->id; ?>"><?php endif; ?>
+                    <?php wp_nonce_field('zigurat_save_invoice','invoice_nonce'); ?><?php if ($editing_invoice && zigurat_invoice_admin_edit_allowed($editing_invoice->id)): ?><input type="hidden" name="invoice_admin_edit_nonce" value="<?php echo esc_attr(wp_create_nonce('zigurat_admin_edit_' . $editing_invoice->id)); ?>"><?php endif; ?><input type="hidden" name="save_invoice" value="1"><input type="hidden" name="invoice_id" value="<?php echo $editing_invoice?(int)$editing_invoice->id:0; ?>"><input type="hidden" name="invoice_form_brand" value="<?php echo esc_attr($brand); ?>"><input type="hidden" name="invoice_form_document_type" value="<?php echo esc_attr($document_type); ?>"><?php if ($source_proforma): ?><input type="hidden" name="source_proforma_id" value="<?php echo (int) $source_proforma->id; ?>"><?php endif; ?><?php if ($branch_source): ?><input type="hidden" name="branch_source_id" value="<?php echo (int) $branch_source->id; ?>"><?php endif; ?><?php if ($correction_source): ?><input type="hidden" name="reference_invoice_id" value="<?php echo (int) $correction_source->id; ?>"><input type="hidden" name="tax_subject" value="correction"><?php endif; ?><?php if ($copy_source): ?><input type="hidden" name="copied_from_invoice_id" value="<?php echo (int) $copy_source->id; ?>"><?php endif; ?>
                     <?php if ($editing_invoice && $document_type === 'invoice'): ?>
                         <input type="hidden" name="accounting_revision" value="<?php echo esc_attr($field('accounting_revision', zigurat_invoice_accounting_revision($editing_invoice))); ?>">
                     <?php endif; ?>
@@ -459,7 +460,9 @@ get_header();
                         <fieldset><legend>محاسبات</legend><div class="invoice-fields"><div class="invoice-shipping-field"><input type="hidden" name="shipping_mode" value="<?php echo esc_attr($shipping_mode_value); ?>"><div class="invoice-shipping-field__title"><label class="invoice-branch-toggle invoice-branch-switch invoice-shipping-field__switch"><input type="checkbox" data-shipping-mode-toggle aria-label="محاسبه درصدی ایاب ذهاب" <?php checked($shipping_mode_value,'percent'); ?>></label><span data-shipping-label><?php echo $shipping_mode_value === 'percent' ? 'درصد ایاب ذهاب' : 'مبلغ ایاب ذهاب'; ?></span></div><input name="shipping_value" type="text" inputmode="<?php echo $shipping_mode_value === 'percent' ? 'decimal' : 'numeric'; ?>" value="<?php echo esc_attr($shipping_entry_value); ?>" data-fixed-value="<?php echo esc_attr($shipping_fixed_value); ?>" data-percent-value="<?php echo esc_attr($shipping_percent_value); ?>" aria-label="<?php echo esc_attr($shipping_mode_value === 'percent' ? 'درصد ایاب ذهاب' : 'مبلغ ایاب ذهاب'); ?>"></div><label>ضریب بالاسری/سود پیمانکار (%)<input name="overhead_rate" type="number" min="0" max="100" step="0.01" value="<?php echo esc_attr($field('overhead_rate',0)); ?>" data-clear-on-focus></label><label>تخفیف کلی<input name="discount" type="text" inputmode="numeric" value="<?php echo esc_attr($field('discount',0)); ?>" data-money></label><?php if ($brand === 'official'): ?><label>ضریب بیمه (%)<input name="insurance_rate" type="number" min="0" max="100" step="0.01" value="<?php echo esc_attr($field('insurance_rate',0)); ?>" data-clear-on-focus></label><?php endif; ?><label>مالیات ارزش افزوده (%)<input name="tax_rate" type="number" min="0" max="100" step="0.01" value="<?php echo esc_attr($field('tax_rate',$default_tax_rate)); ?>" data-clear-on-focus></label></div><dl class="invoice-live-totals"><div><dt>جمع اقلام</dt><dd data-subtotal>۰ ریال</dd></div><div><dt>ایاب ذهاب</dt><dd data-shipping>۰ ریال</dd></div><div><dt>بالاسری/سود پیمانکار</dt><dd data-overhead>۰ ریال</dd></div><div><dt>تخفیف کلی</dt><dd data-discount>۰ ریال</dd></div><?php if ($brand === 'official'): ?><div><dt>بیمه</dt><dd data-insurance>۰ ریال</dd></div><?php endif; ?><div><dt>مالیات ارزش افزوده</dt><dd data-tax>۰ ریال</dd></div><div class="is-grand-total"><dt>جمع کل</dt><dd data-grand-total>۰ ریال</dd></div><?php if ($document_type === 'invoice'): ?><div class="is-paid"><dt>مبلغ پرداخت‌شده</dt><dd><input name="paid_amount" type="text" inputmode="numeric" value="<?php echo esc_attr($field('paid_amount',0)); ?>" data-money <?php echo $can_manage_invoice_accounting ? '' : 'readonly'; ?>></dd></div><div class="is-balance"><dt>مانده</dt><dd data-balance>۰ ریال</dd></div><?php else: ?><div class="is-balance"><dt>مانده</dt><dd data-balance>۰ ریال</dd></div><?php endif; ?></dl></fieldset>
                         <?php if ($document_type === 'invoice'): ?><fieldset class="invoice-accounting-fields"><legend>تسویه و کسورات</legend><p class="invoice-field-hint">مانده در بخش محاسبات = جمع کل − مبلغ پرداخت‌شده. مانده خالص = مانده − کسورات؛ با صفرشدن مانده خالص، فاکتور تسویه‌شده محسوب می‌شود. مبلغ پرداخت‌شده و مانده در چاپ می‌آیند؛ کسورات و شرح آن چاپ نمی‌شوند.</p><div class="invoice-fields"><label>مبلغ کسورات<input name="deduction_amount" type="text" inputmode="numeric" value="<?php echo esc_attr($field('deduction_amount',0)); ?>" data-money <?php echo $can_manage_invoice_accounting ? '' : 'readonly'; ?>></label><label>شرح کسورات<input name="deduction_note" type="text" value="<?php echo esc_attr($field('deduction_note','')); ?>" <?php echo $can_manage_invoice_accounting ? '' : 'readonly'; ?>></label><div class="invoice-net-balance"><span>مانده خالص</span><strong data-net-balance>۰ ریال</strong></div></div></fieldset><?php else: ?><input type="hidden" name="deduction_amount" value="0"><input type="hidden" name="deduction_note" value=""><input type="hidden" name="paid_amount" value="0"><?php endif; ?>
                     </div>
-                    <div class="invoice-editor-actions no-print"><?php if (!$is_readonly_invoice): ?><button type="submit">ذخیره <?php echo esc_html(zigurat_invoice_document_label($document_type)); ?></button><?php endif; ?><?php if($editing_invoice): ?><a href="<?php echo esc_url(zigurat_invoice_page_url(array('view'=>'print','id'=>$editing_invoice->id))); ?>" target="_blank" rel="noopener">چاپ / ساخت PDF</a><?php get_template_part('template-parts/invoice-copy-menu', null, array('invoice' => $editing_invoice)); ?><?php if(!$is_readonly_invoice && zigurat_invoice_can_branch($editing_invoice)): ?><a class="invoice-branch-action" href="<?php echo esc_url(zigurat_invoice_page_url(array('brand'=>$editing_invoice->brand,'view'=>'form','type'=>$editing_invoice->document_type,'branch_from'=>$editing_invoice->id))); ?>">ایجاد فرعی بعدی</a><?php endif; ?><?php endif; ?><?php if ($is_readonly_invoice): ?><a href="<?php echo esc_url(zigurat_invoice_page_url(array('brand'=>$brand,'view'=>'list'))); ?>">بازگشت به فهرست</a><?php endif; ?></div>
+                    <div class="invoice-editor-actions no-print"><?php if (!$is_readonly_invoice): ?><button type="submit">ذخیره <?php echo esc_html(zigurat_invoice_document_label($document_type)); ?></button><?php endif; ?><?php if($editing_invoice): ?><a data-invoice-print href="<?php echo esc_url(zigurat_invoice_page_url(array('view'=>'print','id'=>$editing_invoice->id))); ?>" target="_blank" rel="noopener">چاپ / ساخت PDF</a><?php get_template_part('template-parts/invoice-copy-menu', null, array('invoice' => $editing_invoice)); ?><?php if ($is_readonly_invoice && $editing_invoice && current_user_can('manage_options')): ?>
+                        <a class="invoice-admin-edit" href="<?php echo esc_url(add_query_arg('invoice_admin_edit_nonce', wp_create_nonce('zigurat_admin_edit_' . $editing_invoice->id), zigurat_invoice_page_url(array('brand'=>$editing_invoice->brand,'view'=>'form','type'=>$editing_invoice->document_type,'edit'=>$editing_invoice->id)))); ?>">اصلاح فاکتور تسویه‌شده</a>
+                    <?php endif; ?><?php if(!$is_readonly_invoice && zigurat_invoice_can_branch($editing_invoice)): ?><a class="invoice-branch-action" href="<?php echo esc_url(zigurat_invoice_page_url(array('brand'=>$editing_invoice->brand,'view'=>'form','type'=>$editing_invoice->document_type,'branch_from'=>$editing_invoice->id))); ?>">ایجاد فرعی بعدی</a><?php endif; ?><?php endif; ?><?php if ($is_readonly_invoice): ?><a href="<?php echo esc_url(zigurat_invoice_page_url(array('brand'=>$brand,'view'=>'list'))); ?>">بازگشت به فهرست</a><?php endif; ?></div>
                     <?php if ($form_error): ?><div class="invoice-notice invoice-save-result is-error no-print" id="invoice-save-result" role="alert"><?php echo esc_html($form_error->get_error_message()); ?></div><?php elseif (!empty($_GET['invoice-status']) && $_GET['invoice-status'] === 'saved'): ?><div class="invoice-notice invoice-save-result is-success no-print" id="invoice-save-result" role="status"><?php echo esc_html(zigurat_invoice_document_label($document_type)); ?> ذخیره شد.</div><?php else: ?><span id="invoice-save-result" aria-hidden="true"></span><?php endif; ?>
                 </form>
             <?php elseif ($view === 'trash' && current_user_can('manage_options')): ?>
@@ -477,6 +480,11 @@ get_header();
                 $list_submission_quarter = $list_tax_filter['quarter'];
                 $list_search = isset($_GET['invoice_search']) ? sanitize_text_field(wp_unslash($_GET['invoice_search'])) : '';
                 $list_sort = $invoice_list_sort_selection;
+                $list_page_size = zigurat_invoice_resolve_user_page_size(
+                    $_GET['invoice_page_size'] ?? null,
+                    $_SERVER['REQUEST_METHOD'] === 'GET' && is_string($_GET['invoice_sort_nonce'] ?? null)
+                        ? wp_unslash($_GET['invoice_sort_nonce']) : ''
+                );
                 $list_page = isset($_GET['invoice_page']) ? max(1, absint($_GET['invoice_page'])) : 1;
                 $list_tax_year = $has_tax_year_filter ? absint($_GET['tax_year']) : 0;
                 $list_tax_quarter = isset($_GET['tax_quarter']) ? absint($_GET['tax_quarter']) : 0;
@@ -520,6 +528,8 @@ get_header();
                     'tax_year'=>$list_tax_year,
                     'tax_quarter'=>$list_tax_quarter,
                     'page'=>$list_page,
+                    'per_page'=>$list_page_size,
+                    'include_matching_ids'=>true,
                 ));
                 $list_return_url = zigurat_invoice_page_url(array(
                     'brand'                => $brand,
@@ -551,6 +561,11 @@ get_header();
                     <label><?php echo $brand === 'official' ? 'سال مالیاتی' : 'سال گزارش'; ?><select name="tax_year"><option value="0">همه سال‌ها</option><?php foreach ($tax_years as $tax_year): ?><option value="<?php echo esc_attr($tax_year); ?>" <?php selected($list_tax_year, $tax_year); ?>><?php echo esc_html($tax_year); ?></option><?php endforeach; ?></select></label>
                     <label>جستجو<input type="search" name="invoice_search" value="<?php echo esc_attr($list_search); ?>" placeholder="شماره، خریدار یا نام پروژه"></label>
                     <?php get_template_part('template-parts/invoice-sort-control', null, array('sort'=>$list_sort)); ?>
+                    <label>تعداد در هر صفحه<select name="invoice_page_size">
+                        <?php foreach (zigurat_invoice_page_size_options() as $size): ?>
+                            <option value="<?php echo esc_attr($size); ?>" <?php selected($list_page_size, $size); ?>><?php echo esc_html(number_format_i18n($size)); ?></option>
+                        <?php endforeach; ?>
+                    </select></label>
                     <button type="submit">اعمال فیلتر</button>
                     <?php if($list_type||$list_buyers||$list_status||$list_payment_status||$list_tax_status||$list_search||$list_tax_year||$list_tax_quarter||$list_submission_quarter): ?><a href="<?php echo esc_url(zigurat_invoice_page_url(array('brand'=>$brand,'view'=>'list','filter_type'=>'','tax_year'=>0,'sort'=>$list_sort))); ?>">حذف فیلتر</a><?php endif; ?>
                 </form>
@@ -588,7 +603,7 @@ get_header();
                         <p>آمار سالانه و فصلی فقط از فاکتورهای <?php echo $brand === 'official' ? 'رسمی' : 'غیررسمی'; ?> صادرشده محاسبه می‌شود؛ پیش‌نویس‌ها و پیش‌فاکتورها در گزارش وارد نمی‌شوند.</p>
                     </section>
                 <?php endif; ?>
-                <section class="invoice-selection-summary no-print" data-invoice-selection-summary aria-hidden="true" aria-live="polite">
+                <section class="invoice-selection-summary no-print" data-invoice-selection-summary data-selection-brand="<?php echo esc_attr($brand); ?>" data-selection-matches="<?php echo esc_attr(wp_json_encode($invoice_list['matching_ids'])); ?>" aria-hidden="true" aria-live="polite">
                     <div class="invoice-selection-summary__title"><strong><span data-selection-count>۰</span> سند انتخاب‌شده</strong><small>برای لغو انتخاب، دوباره روی ردیف کلیک کنید.</small></div>
                     <dl>
                         <div><dt>جمع مبلغ نهایی</dt><dd data-selection-grand>۰ ریال</dd></div>
@@ -597,7 +612,31 @@ get_header();
                         <div><dt>جمع پرداختی</dt><dd data-selection-paid>۰ ریال</dd></div>
                         <div><dt>جمع مانده خالص</dt><dd data-selection-balance>۰ ریال</dd></div>
                     </dl>
-                    <button type="button" data-selection-clear>پاک‌کردن انتخاب‌ها</button>
+                    <div class="invoice-selection-actions"><small data-selection-outside></small>
+                    <button type="button" data-selection-view>مشاهدهٔ انتخاب‌ها</button>
+                    <button type="button" data-selection-clear>پاک‌کردن انتخاب‌ها</button></div>
+                    <dialog class="invoice-selection-dialog" data-selection-dialog aria-labelledby="invoice-selection-title">
+                        <h2 id="invoice-selection-title">فاکتورهای انتخاب‌شده</h2>
+                        <ul data-selection-items></ul>
+                        <button type="button" data-selection-close autofocus>بستن</button>
+                    </dialog>
+                </section>
+                <section class="invoice-list-stats no-print" aria-label="آمار فاکتورهای نتایج فیلتر فعلی">
+                    <?php
+                    $stat_labels = array(
+                        'invoices' => 'فاکتورها',
+                        'settled' => 'تسویه‌شده',
+                        'unsettled' => 'تسویه‌نشده',
+                        'proformas' => 'پیش‌فاکتورها',
+                    );
+                    if ($brand === 'official') {
+                        $stat_labels['submitted'] = 'ثبت‌شده در مؤدیان';
+                        $stat_labels['not_submitted'] = 'ثبت‌نشده در مؤدیان';
+                    }
+                    foreach ($stat_labels as $stat_key => $stat_label):
+                        ?>
+                        <span><?php echo esc_html($stat_label); ?> <strong><?php echo esc_html(number_format_i18n($invoice_list['counts'][$stat_key])); ?></strong></span>
+                    <?php endforeach; ?>
                 </section>
                 <div class="invoice-list-table-wrap">
                     <table class="invoice-list-table">
@@ -605,7 +644,7 @@ get_header();
                         <tbody>
                         <?php if ($invoice_list['items']): foreach ($invoice_list['items'] as $row): ?>
                             <?php $conversion = $row->document_type === 'proforma' ? zigurat_invoice_get_conversion($row->id) : null; $latest_correction = $row->brand === 'official' && $row->document_type === 'invoice' && ($row->tax_subject ?? 'original') === 'original' ? zigurat_invoice_get_latest_correction($row->id) : null; $row_accounting = zigurat_invoice_accounting_totals($row->grand_total ?? 0, $row->deduction_amount ?? 0, $row->paid_amount ?? 0, $row->document_type); ?>
-                            <tr id="invoice-row-<?php echo (int) $row->id; ?>" class="invoice-list-row--<?php echo esc_attr($row->document_type); ?> <?php echo !empty($row->number_suffix) ? 'invoice-list-row--branch' : ''; ?> <?php echo $row->document_type === 'invoice' && ($row->payment_status ?? '') === 'settled' ? 'invoice-list-row--settled' : ''; ?>" data-invoice-selectable data-grand-total="<?php echo esc_attr((int) $row->grand_total); ?>" data-deduction-amount="<?php echo esc_attr((int) ($row->deduction_amount ?? 0)); ?>" data-tax-amount="<?php echo esc_attr((int) $row->tax_amount); ?>" data-paid-amount="<?php echo esc_attr((int) $row->paid_amount); ?>" data-balance="<?php echo esc_attr((int) $row->balance); ?>" data-net-balance="<?php echo esc_attr((int) $row_accounting['net_balance']); ?>" tabindex="0" aria-selected="false">
+                            <tr id="invoice-row-<?php echo (int) $row->id; ?>" class="invoice-list-row--<?php echo esc_attr($row->document_type); ?> <?php echo !empty($row->number_suffix) ? 'invoice-list-row--branch' : ''; ?> <?php echo $row->document_type === 'invoice' && ($row->payment_status ?? '') === 'settled' ? 'invoice-list-row--settled' : ''; ?>" data-invoice-selectable data-selection-label="<?php echo esc_attr(zigurat_invoice_object_number($row) . ' - ' . $row->customer_name); ?>" data-grand-total="<?php echo esc_attr((int) $row->grand_total); ?>" data-deduction-amount="<?php echo esc_attr((int) ($row->deduction_amount ?? 0)); ?>" data-tax-amount="<?php echo esc_attr((int) $row->tax_amount); ?>" data-paid-amount="<?php echo esc_attr((int) $row->paid_amount); ?>" data-balance="<?php echo esc_attr((int) $row->balance); ?>" data-net-balance="<?php echo esc_attr((int) $row_accounting['net_balance']); ?>" tabindex="0" aria-selected="false">
                                 <td><strong><bdi class="invoice-number" dir="ltr"><?php echo esc_html(zigurat_invoice_object_number($row)); ?></bdi></strong></td>
                                 <td class="invoice-document-cell <?php echo $row->status === 'draft' ? 'invoice-document-cell--draft' : ''; ?>"><span class="invoice-document-type"><span class="invoice-document-type__label"><?php echo esc_html($row->document_type === 'proforma' ? 'پیش‌فاکتور' : 'فاکتور'); ?></span><?php if ($row->status === 'draft'): ?><span class="invoice-draft-badge">پیش‌نویس</span><?php endif; ?></span></td>
                                 <td><?php echo esc_html($row->issue_date); ?></td>

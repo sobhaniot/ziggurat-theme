@@ -169,7 +169,7 @@ function ziggurat_browser_render_pending_ajax() {
          FROM {$wpdb->posts} p
          INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID
          WHERE p.post_type = %s AND p.post_status = %s
-           AND pm.meta_key LIKE %s AND pm.meta_value IN (%s, 'waiting_image')
+           AND pm.meta_key LIKE %s AND pm.meta_value IN (%s, 'waiting_image', 'retrying')
            AND p.post_modified_gmt >= %s
          ORDER BY p.post_modified_gmt DESC
          LIMIT 30",

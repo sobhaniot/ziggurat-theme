@@ -1,0 +1,30 @@
+const fs = require('fs');
+const assert = require('node:assert/strict');
+const {JSDOM} = require('C:/Users/Sobhan/node_modules/jsdom');
+(async () => {
+ const dom = new JSDOM(fs.readFileSync('site/tools/design-previews/notice-status.html','utf8'), {runScripts:'dangerously', url:'https://test.invalid/', beforeParse(w) {
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+ }});
+ const w=dom.window,d=w.document;
+ w.eval(fs.readFileSync('site/plugins/ziggurat-rubika-projects/sheet-status.js','utf8'));
+ await new Promise(r=>setTimeout(r,500));
+ assert.deepEqual([...d.querySelectorAll('[data-project-handoff]')].map(b=>b.dataset.noticeTone),['error','sent','pending','neutral']);
+ d.querySelector('[data-project-id="1"] button').click();
+ await new Promise(r=>setTimeout(r,30));
+ const details=d.querySelector('.ziggurat-sheet-status');
+ assert.equal(details.hidden,false);
+ assert.match(details.textContent,/SERVER_ERROR/);
+ assert.match(details.textContent,/بانک پارسیان/);
+ assert.match(details.textContent,/تلاش خودکار دیگری ثبت نشده/);
+ assert.equal(d.querySelectorAll('dialog').length,1);
+ d.querySelector('[data-close]').click();
+ assert.equal(details.hidden,true);
+ d.querySelector('[data-project-id="3"] button').click();
+ await new Promise(r=>setTimeout(r,30));
+ assert.match(details.textContent,/نوبت بعدی/);
+ assert.match(details.textContent,/تهران/);
+ assert.equal(d.querySelectorAll('.ziggurat-sheet-status').length,1);
+ dom.window.close();
+ console.log('DOM checks passed: four colors, per-recipient detail, actual queue date, existing dialog preserved, close/reopen.');
+})().catch(e=>{console.error(e);process.exit(1);});

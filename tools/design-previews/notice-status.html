@@ -1,0 +1,22 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>آزمایش وضعیت برگه اجرا</title>
+<link rel="stylesheet" href="/assets/css/manager-projects.css"><link rel="stylesheet" href="/plugins/ziggurat-rubika-projects/sheet-status.css">
+<style>@font-face{font-family:Tanha;src:url('/assets/fonts/Tanha.woff2')}*{box-sizing:border-box}body{font-family:Tanha;margin:32px;background:#f4f1ea;color:#242522}button{font:inherit;cursor:pointer}h1{font-size:23px}.manager-project-board{display:flex;gap:14px;flex-wrap:wrap}article[data-project-card]{background:white;padding:18px;border:1px solid #dfd6c6;border-radius:12px;width:230px;line-height:2}button[data-project-handoff]{padding:6px 12px;border:1px solid #bc923c;border-radius:8px;background:white}.manager-project-handoff-dialog{font:inherit;width:min(640px,95vw);max-height:88vh;overflow:auto;background:#f4f1ea;border:1px solid #bc923c;border-radius:16px;padding:20px}.manager-project-handoff-dialog::backdrop{background:#0007}.manager-project-handoff-dialog header{display:flex;justify-content:space-between;align-items:center}.manager-project-handoff-dialog h3{margin:0}.manager-project-handoff-dialog footer{display:flex;gap:8px}.manager-project-handoff-dialog footer button{padding:7px 12px;background:white;border:1px solid #bc923c;border-radius:8px}</style>
+<h1>وضعیت ارسال برگه اجرا — آزمایش محلی</h1><section data-project-board>
+<div class="manager-project-board">
+<article data-project-card data-project-id="1"><strong>پارسیان ـ تعمیر ـ ملاصدرا</strong><p>محمد صادق رؤف</p><button data-project-handoff>برگه اجرا</button></article>
+<article data-project-card data-project-id="2"><strong>پارسیان ـ تعمیر ـ نازی‌آباد</strong><p>محمد صادق رؤف</p><button data-project-handoff>برگه اجرا</button></article>
+<article data-project-card data-project-id="3"><strong>پروژهٔ در انتظار</strong><p>مسعود شیرافکن</p><button data-project-handoff>برگه اجرا</button></article>
+<article data-project-card data-project-id="4"><strong>پروژهٔ بدون ارسال</strong><p>بدون سابقهٔ ارسال</p><button data-project-handoff>برگه اجرا</button></article>
+</div><dialog class="manager-project-handoff-dialog" data-project-handoff-dialog><header><h3>برگه اجرای پروژه</h3><button data-close aria-label="بستن">×</button></header><div data-handoff-preview><p>عکس و کارهای اجرایی پروژه</p></div><footer><button>دریافت عکس</button><button>دریافت PDF</button></footer></dialog></section>
+<script>
+window.ziguratWorkflowProjects={ajaxUrl:'/test-only',nonce:'test'};
+const target=(name,provider,type,status)=>({name,provider,type,status,updated_at:'2026-12-21T10:00:00Z',description:'',error_code:''});
+window.fetch=async()=>({ok:true,json:async()=>({success:true,data:{projects:[
+{id:1,tone:'error',targets:[{...target('محمد صادق رؤف','rubika','installer','upload_error'),error_code:'SERVER_ERROR'},target('بانک پارسیان','bale','company','sent')]},
+{id:2,tone:'sent',targets:[target('محمد صادق رؤف','rubika','installer','sent')]},
+{id:3,tone:'pending',targets:[{...target('مسعود شیرافکن','rubika','installer','waiting_image'),next_attempt_at:'2026-12-21T10:05:00Z',attempt:2}]},
+{id:4,tone:'neutral',targets:[]}]}})});
+const board=document.querySelector('[data-project-board]'), d=document.querySelector('dialog');
+board.addEventListener('click',e=>{if(e.target.closest('[data-project-handoff]'))d.showModal()});
+d.querySelector('[data-close]').onclick=()=>d.close();
+</script><script src="/plugins/ziggurat-rubika-projects/sheet-status.js"></script></html>

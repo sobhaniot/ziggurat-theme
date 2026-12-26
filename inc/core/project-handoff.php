@@ -179,6 +179,11 @@ function zigurat_project_handoff_data()
             'photo' => $photo_urls[0] ?? '',
             'photos' => $photo_urls,
             'people' => array_values($people),
+            'projectDetails' => array(
+                'مشتری نهایی / محل اجرا' => (string) get_post_meta($id, '_zigurat_work_project_execution_site', true) ?: 'ثبت نشده',
+                'شماره تلفن' => (string) get_post_meta($id, '_zigurat_work_project_phone', true) ?: 'ثبت نشده',
+                'آدرس' => (string) get_post_meta($id, '_zigurat_work_project_address', true) ?: 'ثبت نشده',
+            ),
             'tasks' => array_values(array_filter(array_map('trim', preg_split('/\R/u', $notes) ?: array()), 'strlen')),
         );
     }

@@ -152,7 +152,7 @@
       });
     }
     (root || document).querySelectorAll('.invoice-list-filters').forEach(syncDocumentFilters);
-    (root || document).querySelectorAll('.invoice-list-filters select[name="filter_type"], .invoice-list-filters select[name="filter_status"], .invoice-list-filters select[name="filter_payment_status"], .invoice-list-filters select[name="filter_tax_status"], .invoice-list-filters select[name="filter_tax_submission_quarter"], .invoice-list-filters select[name="tax_year"], .invoice-list-filters select[name="sort"]').forEach(function (select) {
+    (root || document).querySelectorAll('.invoice-list-filters select[name="filter_type"], .invoice-list-filters select[name="filter_status"], .invoice-list-filters select[name="filter_payment_status"], .invoice-list-filters select[name="filter_tax_status"], .invoice-list-filters select[name="filter_tax_submission_quarter"], .invoice-list-filters select[name="tax_year"], .invoice-list-filters select[name="sort"], .invoice-list-filters select[name="invoice_page_size"]').forEach(function (select) {
       if (select.dataset.autoFilterReady === '1') return;
       select.dataset.autoFilterReady = '1';
       select.addEventListener('change', function () {
@@ -473,6 +473,13 @@
     var paidOutput = summary.querySelector('[data-selection-paid]');
     var balanceOutput = summary.querySelector('[data-selection-balance]');
     var clearButton = summary.querySelector('[data-selection-clear]');
+    var outsideOutput = summary.querySelector('[data-selection-outside]');
+    var dialog = summary.querySelector('[data-selection-dialog]');
+    var rows = Array.from(table.querySelectorAll('tbody tr[data-invoice-selectable]'));
+    var key = 'zigurat-invoice-selection:' + summary.dataset.selectionBrand;
+    var matches = new Set(JSON.parse(summary.dataset.selectionMatches || '[]').map(String));
+    var selection = new Map();
+    try { selection = new Map(JSON.parse(sessionStorage.getItem(key) || '[]')); } catch (error) {}
 
     function numberFrom(row, key) {
       var value = Number(row.dataset[key] || 0);
@@ -481,19 +488,32 @@
     function money(value) {
       return Math.round(value).toLocaleString('fa-IR') + ' ریال';
     }
+    function readRow(row) {
+      var grand = numberFrom(row, 'grandTotal');
+      return {
+        label: row.dataset.selectionLabel, grand: grand,
+        net: Math.max(0, grand - numberFrom(row, 'deductionAmount')),
+        tax: numberFrom(row, 'taxAmount'), paid: numberFrom(row, 'paidAmount'),
+        balance: numberFrom(row, 'netBalance')
+      };
+    }
     function updateSummary() {
-      var selected = Array.prototype.slice.call(table.querySelectorAll('tbody tr[data-invoice-selectable].is-selected'));
-      var totals = selected.reduce(function (result, row) {
-        result.grand += numberFrom(row, 'grandTotal');
-        result.net += Math.max(0, numberFrom(row, 'grandTotal') - numberFrom(row, 'deductionAmount'));
-        result.tax += numberFrom(row, 'taxAmount');
-        result.paid += numberFrom(row, 'paidAmount');
-        result.balance += numberFrom(row, 'netBalance');
-        return result;
-      }, { grand: 0, net: 0, tax: 0, paid: 0, balance: 0 });
-      summary.classList.toggle('is-visible', selected.length > 0);
-      summary.setAttribute('aria-hidden', selected.length > 0 ? 'false' : 'true');
-      if (countOutput) countOutput.textContent = selected.length.toLocaleString('fa-IR');
+      rows.forEach(function (row) {
+        var selected = selection.has(row.id);
+        row.classList.toggle('is-selected', selected);
+        row.setAttribute('aria-selected', String(selected));
+      });
+      var totals = { grand: 0, net: 0, tax: 0, paid: 0, balance: 0 };
+      var outside = 0;
+      selection.forEach(function (record, id) {
+        Object.keys(totals).forEach(function (field) { totals[field] += record[field]; });
+        if (!matches.has(id.replace('invoice-row-', ''))) outside++;
+      });
+      try { sessionStorage.setItem(key, JSON.stringify(Array.from(selection))); } catch (error) {}
+      summary.classList.toggle('is-visible', selection.size > 0);
+      summary.setAttribute('aria-hidden', selection.size > 0 ? 'false' : 'true');
+      if (outsideOutput) outsideOutput.textContent = outside.toLocaleString('fa-IR') + ' مورد خارج از فیلتر فعلی';
+      if (countOutput) countOutput.textContent = selection.size.toLocaleString('fa-IR');
       if (grandOutput) grandOutput.textContent = money(totals.grand);
       if (netOutput) netOutput.textContent = money(totals.net);
       if (taxOutput) taxOutput.textContent = money(totals.tax);
@@ -501,10 +521,40 @@
       if (balanceOutput) balanceOutput.textContent = money(totals.balance);
     }
     function toggleRow(row) {
-      var selected = !row.classList.contains('is-selected');
-      row.classList.toggle('is-selected', selected);
-      row.setAttribute('aria-selected', selected ? 'true' : 'false');
+      if (selection.has(row.id)) selection.delete(row.id);
+      else selection.set(row.id, readRow(row));
       updateSummary();
+    }
+    rows.forEach(function (row) {
+      if (selection.has(row.id)) selection.set(row.id, readRow(row));
+    });
+    if (dialog) {
+      var items = dialog.querySelector('[data-selection-items]');
+      var close = dialog.querySelector('[data-selection-close]');
+      summary.querySelector('[data-selection-view]').addEventListener('click', function () {
+        items.replaceChildren();
+        selection.forEach(function (record, id) {
+          var item = document.createElement('li');
+          var label = document.createElement('span');
+          label.textContent = record.label + ' | ' + money(record.grand)
+            + (matches.has(id.replace('invoice-row-', '')) ? '' : ' | خارج از فیلتر');
+          var remove = document.createElement('button');
+          remove.type = 'button';
+          remove.textContent = 'برداشتن انتخاب';
+          remove.setAttribute('aria-label', 'برداشتن انتخاب ' + record.label);
+          remove.addEventListener('click', function () {
+            selection.delete(id);
+            item.remove();
+            if (!selection.size) dialog.close();
+            else close.focus();
+            updateSummary();
+          });
+          item.append(label, remove);
+          items.append(item);
+        });
+        dialog.showModal();
+      });
+      close.addEventListener('click', function () { dialog.close(); });
     }
     function isInteractive(target) {
       return !!target.closest('a, button, input, select, textarea, label, form, details, summary');
@@ -523,10 +573,7 @@
     });
     if (clearButton) {
       clearButton.addEventListener('click', function () {
-        table.querySelectorAll('tbody tr[data-invoice-selectable].is-selected').forEach(function (row) {
-          row.classList.remove('is-selected');
-          row.setAttribute('aria-selected', 'false');
-        });
+        selection.clear();
         updateSummary();
       });
     }
@@ -840,6 +887,7 @@
   var savedNotice = editor.querySelector('#invoice-save-result.invoice-save-result.is-success');
   function markInvoiceChanged() {
     invoiceHasUnsavedChanges = true;
+    editor.dataset.invoiceUnsaved = '1';
     if (savedNotice && savedNotice.isConnected) savedNotice.remove();
   }
   if (!isReadonlyInvoice) {
@@ -1510,6 +1558,11 @@
         markInvoiceChanged();
         position = target;
         updateButtons();
+        // Replacing table rows detaches the focused field, even when reusing
+        // its row node. Keep subsequent Ctrl+Z/Ctrl+Y inside this editor.
+        if (!editor.contains(document.activeElement)) {
+          (undo.disabled ? redo : undo).focus({preventScroll:true});
+        }
       } finally { restoring = false; }
     }
     // Keep the focused field's automatic blur formatting out of the undo step.

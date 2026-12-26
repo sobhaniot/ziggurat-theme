@@ -49,7 +49,7 @@ add_action('wp_ajax_ziggurat_manual_notice', static function () {
         $selected = array_values(array_unique($selected));
         foreach ($selected as $key) {
             if (!$targets[$key]['ready']) wp_send_json_error(['message' => 'توکن پیام‌رسان گیرنده ثبت نشده است.'], 400);
-            if (in_array($targets[$key]['status'], ['sent', 'queued', 'waiting_image', 'scheduling'], true) && empty($_POST['confirm_repeat'])) {
+            if (in_array($targets[$key]['status'], ['sent', 'queued', 'waiting_image', 'scheduling', 'retrying'], true) && empty($_POST['confirm_repeat'])) {
                 wp_send_json_error(['message' => 'ارسال قبلی یا پیام در صف وجود دارد؛ ارسال دوباره را تأیید کنید.'], 409);
             }
         }
@@ -90,6 +90,6 @@ add_action('wp_ajax_ziggurat_manual_notice', static function () {
 
 add_action('wp_enqueue_scripts', static function () {
     if (!function_exists('zigurat_is_manager') || !zigurat_is_manager() || !wp_script_is('zigurat-project-handoff', 'enqueued')) return;
-    wp_enqueue_script('ziggurat-manual-notices', plugin_dir_url(__FILE__) . 'manual-notices.js', ['zigurat-project-handoff'], '1.14.6', true);
+    wp_enqueue_script('ziggurat-manual-notices', plugin_dir_url(__FILE__) . 'manual-notices.js', ['zigurat-project-handoff'], '1.17.0', true);
     wp_enqueue_style('ziggurat-manual-notices', plugin_dir_url(__FILE__) . 'manual-notices.css', [], '1.14.6');
 }, 101);

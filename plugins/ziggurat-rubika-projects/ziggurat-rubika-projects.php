@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Ziggurat Rubika Project Notices
- * Version: 1.15.0
+ * Version: 1.17.0
  */
 if (!defined('ABSPATH')) exit;
 require_once __DIR__ . '/handoff-image.php';
@@ -11,6 +11,8 @@ require_once __DIR__ . '/group-discovery.php';
 require_once __DIR__ . '/group-introductions.php';
 require_once __DIR__ . '/diagnostics.php';
 require_once __DIR__ . '/manual-notices.php';
+require_once __DIR__ . '/sheet-status.php';
+require_once __DIR__ . '/retry-notices.php';
 
 add_action('wp_enqueue_scripts', function () {
     if (!function_exists('zigurat_is_manager') || !zigurat_is_manager()
@@ -207,6 +209,10 @@ add_action('ziggurat_rubika_send_project', function ($id, $attempt, $group = nul
     $project = zigurat_workflow_project_record($id);
     $details = (array) get_post_meta($id, '_ziggurat_bot_notice_details', true);
     $manual = !empty($details[$key]['manual']);
+    if (ziggurat_notice_is_superseded($details, $key)) {
+        update_post_meta($id, $key, 'superseded');
+        return;
+    }
     if (!$manual && in_array($kind, ['saved', 'company_saved'], true)) {
         update_post_meta($id, $key, 'automatic_save_disabled');
         return;
@@ -294,15 +300,7 @@ add_action('ziggurat_rubika_send_project', function ($id, $attempt, $group = nul
         }
         if (!$image) {
             ziggurat_bot_debug_event('render_error', ['project_id' => $id, 'provider' => $provider, 'kind' => $kind, 'attempt' => $attempt, 'cached_image_exists' => is_file($cached)]);
-            if ($attempt < 3) {
-                $retry = wp_schedule_single_event(time()+60, 'ziggurat_rubika_send_project',
-                    [$id,$attempt+1,$group,$provider,$kind,$event,$only_partner],true);
-                if ($retry === true) {
-                    update_post_meta($id, $key, 'waiting_image');
-                    return;
-                }
-            }
-            update_post_meta($id, $key, 'render_error');
+            ziggurat_notice_retry_or_stop($id,$key,$attempt,$group,$provider,$kind,$event,$only_partner,'render_error',true);
             return;
         }
         $caption = trim(wp_strip_all_tags($project['notes']));
@@ -328,11 +326,28 @@ add_action('ziggurat_rubika_send_project', function ($id, $attempt, $group = nul
                 $base = 'https://botapi.rubika.ir/v3/'.rawurlencode($token).'/';
                 $json = ['timeout'=>15,'redirection'=>0,'headers'=>['Content-Type'=>'application/json']];
                 $ticket = wp_remote_post($base.'requestSendFile',$json+['body'=>wp_json_encode(['type'=>'Image'])]);
-                $upload_url = json_decode(wp_remote_retrieve_body($ticket),true)['data']['upload_url'] ?? '';
+                $ticket_payload = is_wp_error($ticket) ? [] : (array) json_decode(wp_remote_retrieve_body($ticket), true);
+                $upload_url = $ticket_payload['data']['upload_url'] ?? '';
+                if (!$upload_url) ziggurat_bot_debug_event('upload_ticket_error', [
+                    'project_id' => $id, 'provider' => $provider,
+                    'http_status' => is_wp_error($ticket) ? 0 : wp_remote_retrieve_response_code($ticket),
+                    'error_code' => is_wp_error($ticket) ? $ticket->get_error_code() : ($ticket_payload['status'] ?? ''),
+                    'description' => ziggurat_bot_debug_clean(is_wp_error($ticket) ? $ticket->get_error_message() : ($ticket_payload['message'] ?? $ticket_payload['description'] ?? 'Upload URL missing')),
+                ]);
                 $uploaded = $upload_url ? ziggurat_bot_upload_image($upload_url,[],$image,'file') : false;
                 $file_id = $uploaded[1]['data']['file_id'] ?? $uploaded[1]['file_id'] ?? '';
                 if (!$file_id) {
-                    update_post_meta($id,$key,'upload_error');
+                    ziggurat_bot_debug_event('upload_result_error', [
+                        'project_id' => $id, 'provider' => $provider,
+                        'phase' => $upload_url ? 'upload' : 'request_ticket',
+                        'http_status' => $uploaded ? $uploaded[0] : 0,
+                        'error_code' => $uploaded[1]['status'] ?? $uploaded[1]['error_code'] ?? '',
+                        'description' => ziggurat_bot_debug_clean($uploaded[1]['message'] ?? $uploaded[1]['description'] ?? ''),
+                        'file_bytes' => is_file($image) ? filesize($image) : 0,
+                    ]);
+                    $failure_status = $upload_url ? ($uploaded ? $uploaded[0] : 0) : (is_wp_error($ticket) ? 0 : wp_remote_retrieve_response_code($ticket));
+                    $failure_code = $upload_url ? ($uploaded[1]['status'] ?? $uploaded[1]['error_code'] ?? '') : ($ticket_payload['status'] ?? $ticket_payload['error_code'] ?? '');
+                    ziggurat_notice_retry_or_stop($id,$key,$attempt,$group,$provider,$kind,$event,$only_partner,'upload_error',ziggurat_notice_transient_failure($failure_status,$failure_code));
                     return;
                 }
                 $fields = ['chat_id'=>$group,'file_id'=>$file_id];
@@ -348,6 +363,7 @@ add_action('ziggurat_rubika_send_project', function ($id, $attempt, $group = nul
             return;
         }
         [$status,$payload] = $response;
+        $payload = is_array($payload) ? $payload : [];
         ziggurat_bot_debug_event('delivery_result', [
             'project_id' => $id, 'provider' => $provider, 'kind' => $kind, 'http_status' => $status,
             'message_id' => (string) ($payload['data']['message_id'] ?? $payload['result']['message_id'] ?? ''),
@@ -355,15 +371,18 @@ add_action('ziggurat_rubika_send_project', function ($id, $attempt, $group = nul
             'description' => ziggurat_bot_debug_clean($payload['description'] ?? $payload['message'] ?? ''),
         ]);
         if ($status === 200 && (!empty($payload['data']['message_id']) || !empty($payload['result']['message_id']))) {
-            update_post_meta($id, $key, 'sent');
+            ziggurat_notice_delivered($id, $key, $attempt);
             return;
         }
-        if ($status === 429 && $attempt < 3) {
-            $retry = wp_schedule_single_event(time() + 120 * (2 ** $attempt), 'ziggurat_rubika_send_project', array($id, $attempt + 1, $group, $provider, $kind, $event, $only_partner), true);
-            update_post_meta($id, $key, is_wp_error($retry) ? 'queue_error' : 'queued');
+        // Only retry an explicit rejection. An unparseable/empty send response
+        // may already have delivered and must not cause a duplicate message.
+        $code = $payload['error_code'] ?? $payload['status'] ?? '';
+        $explicit_transient = $status === 429 || ($status === 200 && in_array(strtoupper((string) $code), ['500','429','SERVER_ERROR','TOO_MANY_REQUESTS','RATE_LIMIT_EXCEEDED'], true));
+        if (!$payload || ($status >= 500 && !$code)) {
+            update_post_meta($id, $key, 'delivery_unknown');
             return;
         }
-        update_post_meta($id, $key, 'send_error');
+        ziggurat_notice_retry_or_stop($id,$key,$attempt,$group,$provider,$kind,$event,$only_partner,'send_error',$explicit_transient);
     } finally {
         delete_option($lock);
     }

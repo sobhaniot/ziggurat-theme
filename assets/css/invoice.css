@@ -317,6 +317,7 @@ body.invoice-row-sorting { cursor: grabbing !important; user-select: none; }
 .invoice-shipping-field__switch:has(input:checked) { border: 0; background: transparent; box-shadow: none; }
 .invoice-shipping-field > input[name="shipping_value"] { width: 100%; }
 .invoice-editor-actions { display: flex; gap: 10px; }
+.invoice-editor[data-invoice-unsaved="1"] [data-invoice-print] { display: none; }
 .invoice-editor-actions button,
 .invoice-editor-actions a,
 .invoice-list-filters button,
@@ -346,6 +347,21 @@ body.invoice-row-sorting { cursor: grabbing !important; user-select: none; }
 .invoice-list-heading__actions { display: flex; align-items: center; gap: 10px; }
 .invoice-filter-totals { display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 12px 16px; margin-block: 14px; border: 1px solid #ddd4c3; border-radius: 8px; background: #faf7ef; color: #51432b; font-size: 13px; }
 .invoice-filter-totals strong { white-space: nowrap; color: #211e18; }
+.invoice-list-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    margin-block-end: 8px;
+    padding: 5px 12px;
+    border: 1px solid #ddd4c3;
+    border-radius: 8px;
+    background: #faf7ef;
+    color: #51432b;
+    font-size: 13px;
+}
+.invoice-list-stats span { white-space: nowrap; }
+.invoice-list-stats strong { margin-inline-start: 4px; color: #211e18; }
 .invoice-excel-button { display: inline-flex; min-height: 40px; align-items: center; padding: 7px 14px; border-radius: 7px; background: #237447; color: #fff; font-weight: 800; }
 .invoice-list-filters { display: grid; grid-template-columns: repeat(4,minmax(140px,1fr)) auto auto; gap: 10px; align-items: end; margin-bottom: 20px; padding: 16px; border-radius: 10px; background: #f5f5f5; }
 .invoice-list-filters label { display: grid; gap: 5px; font-weight: 700; }
@@ -404,13 +420,13 @@ body.invoice-row-sorting { cursor: grabbing !important; user-select: none; }
 .invoice-tax-period > p { margin: 12px 0 0; color: #76684a; font-size: 12px; }
 .invoice-selection-summary {
   display: grid;
-  grid-template-columns: minmax(190px,.85fr) minmax(0,2fr) auto;
-  gap: 16px;
+  grid-template-columns: max-content minmax(0,1fr) max-content;
+  gap: 8px;
   align-items: center;
   max-height: 0;
   overflow: hidden;
   margin: 0;
-  padding: 0 17px;
+  padding: 0 10px;
   border: 0 solid #c89b3c;
   border-radius: 12px;
   background: linear-gradient(135deg,#fffaf0,#fff3d1);
@@ -423,8 +439,8 @@ body.invoice-row-sorting { cursor: grabbing !important; user-select: none; }
 }
 .invoice-selection-summary.is-visible {
   max-height: 190px;
-  margin: 0 0 16px;
-  padding: 15px 17px;
+  margin: 0 0 10px;
+  padding: 7px 10px;
   border-width: 1px;
   box-shadow: 0 8px 22px rgba(104,74,13,.09);
   opacity: 1;
@@ -434,13 +450,24 @@ body.invoice-row-sorting { cursor: grabbing !important; user-select: none; }
   transition-delay: 0s;
 }
 .invoice-selection-summary__title { display: grid; gap: 3px; }
-.invoice-selection-summary__title strong { color: #5f440d; font-size: 17px; }
-.invoice-selection-summary__title small { color: #83724e; font-size: 11px; }
-.invoice-selection-summary dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 8px; margin: 0; }
-.invoice-selection-summary dl > div { padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.78); }
+.invoice-selection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.invoice-selection-actions small { color: #66532c; font-size: 11px; }
+.invoice-selection-dialog { width: min(94vw, 560px); max-height: 80vh; border: 1px solid #d6b35e; border-radius: 12px; background: #fffdf8; color: #29200d; padding: 18px; }
+.invoice-selection-dialog::backdrop { background: #0008; }
+.invoice-selection-dialog h2 { margin: 0; font-size: 19px; }
+.invoice-selection-dialog ul { padding: 0; list-style: none; }
+.invoice-selection-dialog li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #e5e0d6; }
+.invoice-selection-summary__title strong { color: #5f440d; font-size: 13px; white-space: nowrap; }
+.invoice-selection-summary__title small { display: none; }
+.invoice-selection-summary dl { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content,1fr); gap: 4px; margin: 0; }
+.invoice-selection-summary dl > div { padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,.78); }
 .invoice-selection-summary dt { color: #786a4b; font-size: 11px; }
 .invoice-selection-summary dd { margin: 2px 0 0; color: #29200d; font-size: 13px; font-weight: 900; white-space: nowrap; }
-.invoice-selection-summary button { min-height: 42px; padding: 7px 13px; border: 1px solid #8d681b; border-radius: 8px; background: #fff; color: #62470e; font: inherit; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.invoice-selection-summary button { min-height: 34px; padding: 4px 8px; border: 1px solid #8d681b; border-radius: 7px; background: #fff; color: #62470e; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+@media (min-width: 901px) and (max-width: 1190px) {
+  .invoice-selection-summary { grid-template-columns: 1fr max-content; }
+  .invoice-selection-summary dl { grid-column: 1 / -1; grid-row: 2; }
+}
 .invoice-list-table tbody tr[data-invoice-selectable] { cursor: pointer; transition: box-shadow .18s ease,filter .18s ease; }
 .invoice-list-table tbody tr[data-invoice-selectable]:hover { filter: none; }
 .invoice-list-table tbody tr[data-invoice-selectable].is-selected > td { background: #fff0bd !important; box-shadow: inset 0 1px #dfb752,inset 0 -1px #dfb752; }
@@ -697,7 +724,8 @@ body.invoice-row-sorting { cursor: grabbing !important; user-select: none; }
   .invoice-fields--4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .invoice-list-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .invoice-selection-summary { grid-template-columns: 1fr; }
-  .invoice-selection-summary dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .invoice-selection-summary.is-visible { max-height: 320px; }
+  .invoice-selection-summary dl { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .invoice-tax-cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .invoice-tabs--admin { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }

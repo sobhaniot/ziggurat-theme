@@ -65,6 +65,14 @@ function zigurat_invoice_tax_subject_label($subject)
     return $subject === 'correction' ? 'اصلاحیه' : 'اصلی';
 }
 
+// A short-lived, document-specific administrator correction request.
+function zigurat_invoice_admin_edit_allowed($invoice_id)
+{
+    if (!current_user_can('manage_options')) return false;
+    $nonce = $_POST['invoice_admin_edit_nonce'] ?? ($_GET['invoice_admin_edit_nonce'] ?? '');
+    return is_string($nonce) && wp_verify_nonce(wp_unslash($nonce), 'zigurat_admin_edit_' . absint($invoice_id));
+}
+
 function zigurat_invoice_is_locked($invoice)
 {
     if (!$invoice || ($invoice->document_type ?? '') !== 'invoice' || ($invoice->status ?? '') !== 'issued') {
@@ -395,8 +403,6 @@ function zigurat_invoice_trash_list($args = array())
     }
     $table = zigurat_invoice_trash_table_name();
     $where_sql = implode(' AND ', $where);
-    $count_sql = "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}";
-    $total = (int) ($values ? $wpdb->get_var($wpdb->prepare($count_sql, $values)) : $wpdb->get_var($count_sql));
     $per_page = max(1, min(100, absint($args['per_page'])));
     $page = max(1, absint($args['page']));
     $offset = ($page - 1) * $per_page;
@@ -939,7 +945,7 @@ function zigurat_invoice_save($data)
     if ($invoice_id && !$existing) {
         return new WP_Error('not_found', 'فاکتور پیدا نشد.');
     }
-    if ($existing && zigurat_invoice_is_locked($existing)) {
+    if ($existing && zigurat_invoice_is_locked($existing) && !zigurat_invoice_admin_edit_allowed($existing->id)) {
         return new WP_Error('invoice_locked', zigurat_invoice_lock_reason_label($existing));
     }
     if ($branch_source_id && $source_proforma_id) {
@@ -1082,7 +1088,7 @@ function zigurat_invoice_save($data)
             $wpdb->query('ROLLBACK');
             return new WP_Error('not_found', 'فاکتور پیدا نشد.');
         }
-        if (zigurat_invoice_is_locked($locked)) {
+        if (zigurat_invoice_is_locked($locked) && !zigurat_invoice_admin_edit_allowed($locked->id)) {
             $wpdb->query('ROLLBACK');
             return new WP_Error('invoice_locked', zigurat_invoice_lock_reason_label($locked));
         }
@@ -1266,6 +1272,18 @@ function zigurat_invoice_save($data)
         $wpdb->query('ROLLBACK');
         return new WP_Error('database', 'ذخیره فاکتور انجام نشد.');
     }
+    if ($existing && zigurat_invoice_is_locked($existing) && zigurat_invoice_admin_edit_allowed($invoice_id)) {
+        $snapshot = array(
+            'invoice' => $existing,
+            'items' => $wpdb->get_results($wpdb->prepare("SELECT * FROM {$items_table} WHERE invoice_id = %d ORDER BY position ASC, id ASC", $invoice_id)),
+            'user_id' => get_current_user_id(),
+            'time' => current_time('mysql', true),
+        );
+        if (!add_option('zigurat_invoice_edit_audit_' . $invoice_id . '_' . wp_generate_uuid4(), $snapshot, '', false)) {
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('audit_failed', 'ثبت سابقهٔ اصلاح انجام نشد.');
+        }
+    }
     if ($existing && $wpdb->delete($items_table, array('invoice_id'=>$invoice_id), array('%d')) === false) {
         $wpdb->query('ROLLBACK');
         return new WP_Error('database', 'جایگزینی ردیف‌های فاکتور انجام نشد.');
@@ -1352,6 +1370,28 @@ function zigurat_invoice_resolve_user_sort($requested, $nonce = '')
     return $requested;
 }
 
+function zigurat_invoice_page_size_options()
+{
+    return array(10, 20, 30, 50, 100);
+}
+
+function zigurat_invoice_resolve_user_page_size($requested, $nonce = '')
+{
+    $user_id = get_current_user_id();
+    $options = zigurat_invoice_page_size_options();
+    $saved = (int) get_user_meta($user_id, 'zigurat_invoice_list_page_size', true);
+    $saved = in_array($saved, $options, true) ? $saved : 30;
+    if (!$user_id || !zigurat_is_manager() || !is_string($requested) || !ctype_digit($requested)
+        || !in_array((int) $requested, $options, true) || !wp_verify_nonce($nonce, 'zigurat_invoice_sort_preference')) {
+        return $saved;
+    }
+    $size = (int) $requested;
+    if ($size !== $saved) {
+        update_user_meta($user_id, 'zigurat_invoice_list_page_size', $size);
+    }
+    return $size;
+}
+
 function zigurat_invoice_sort_sql($sort, $qualified = false)
 {
     $prefix = $qualified ? 'current_invoice.' : '';
@@ -1413,13 +1453,21 @@ function zigurat_invoice_list($args = array())
     $offset = ($page - 1) * $per_page;
     $order_by = zigurat_invoice_sort_sql($args['sort'], true);
     // Aggregate BEFORE pagination with exactly the same filter predicates.
-    $totals_sql = "SELECT COALESCE(SUM(grand_total),0) AS grand_total,
+    $totals_sql = "SELECT COUNT(*) AS document_count,
+        COUNT(CASE WHEN document_type='invoice' THEN 1 END) AS invoice_count,
+        COUNT(CASE WHEN document_type='invoice' AND payment_status='settled' THEN 1 END) AS settled_count,
+        COUNT(CASE WHEN document_type='invoice' AND brand='official' AND tax_status IN ('submitted','confirmed','corrected','voided') THEN 1 END) AS submitted_count,
+        COUNT(CASE WHEN document_type='invoice' AND brand='official' AND tax_status IN ('not_submitted','ready','rejected') THEN 1 END) AS not_submitted_count,
+        COALESCE(SUM(grand_total),0) AS grand_total,
         COALESCE(SUM(grand_total - LEAST(COALESCE(deduction_amount,0),grand_total)),0) AS net_total,
         COALESCE(SUM(CASE WHEN document_type='invoice' THEN
             GREATEST(0,grand_total - LEAST(GREATEST(COALESCE(deduction_amount,0),0),grand_total) - GREATEST(COALESCE(paid_amount,0),0))
             ELSE 0 END),0) AS net_balance
         FROM {$table} WHERE {$where_sql}";
     $totals = $wpdb->get_row($values ? $wpdb->prepare($totals_sql, $values) : $totals_sql);
+    $total = (int) ($totals->document_count ?? 0);
+    $invoice_count = (int) ($totals->invoice_count ?? 0);
+    $settled_count = (int) ($totals->settled_count ?? 0);
     $sql = "SELECT current_invoice.*,
             EXISTS(
                 SELECT 1 FROM {$table} related_invoice
@@ -1431,9 +1479,23 @@ function zigurat_invoice_list($args = array())
             WHERE {$where_sql}
             ORDER BY {$order_by}
             LIMIT %d OFFSET %d";
+    $matching_ids = array();
+    if (!empty($args['include_matching_ids'])) {
+        $ids_sql = "SELECT id FROM {$table} WHERE {$where_sql}";
+        $matching_ids = $wpdb->get_col($values ? $wpdb->prepare($ids_sql, $values) : $ids_sql);
+    }
     return array(
+        'matching_ids' => $matching_ids,
         'items'=>$wpdb->get_results($wpdb->prepare($sql, array_merge($values, array($per_page,$offset)))),
         'total'=>$total, 'pages'=>max(1,(int)ceil($total/$per_page)), 'page'=>$page,
+        'counts' => array(
+            'invoices' => $invoice_count,
+            'settled' => $settled_count,
+            'unsettled' => $invoice_count - $settled_count,
+            'submitted' => (int) ($totals->submitted_count ?? 0),
+            'not_submitted' => (int) ($totals->not_submitted_count ?? 0),
+            'proformas' => $total - $invoice_count,
+        ),
         'totals'=>array('grand_total'=>(int)($totals->grand_total ?? 0), 'net_total'=>(int)($totals->net_total ?? 0), 'net_balance'=>(int)($totals->net_balance ?? 0)),
     );
 }

@@ -253,6 +253,22 @@
       write(ctx, 'همکار اجرایی', 778, y + 33, 21, '#695a3d');
       nameLines.forEach(function (line, i) { write(ctx, line, 778, y + 73 + i * 40, 30, '#242522', true); });
     }});
+    if (!card.companyMessage && card.projectDetails) {
+      Object.entries(card.projectDetails).forEach(function (entry) {
+        font(measure, 24, false);
+        var detailLines = wrap(measure, entry[0] + ': ' + entry[1], 800);
+        var detailHeight = 24 + detailLines.length * 36;
+        blocks.push({height: detailHeight + 8, draw: function (ctx, y) {
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.roundRect(48, y, 864, detailHeight, 14);
+          ctx.fill();
+          detailLines.forEach(function (line, index) {
+            write(ctx, line, 880, y + 32 + index * 36, 24, '#242522');
+          });
+        }});
+      });
+    }
     var tasks = card.tasks.filter(function (task, index) { return card.included[index]; });
     blocks.push({height: 52, draw: function (ctx, y) { write(ctx, 'کارهای اجرایی', 912, y + 35, 30, '#242522', true); }});
     if (!tasks.length) {

@@ -8,7 +8,7 @@
   dialog.setAttribute('aria-label', 'ارسال دستی پروژه');
   dialog.innerHTML = '<header><h3>ارسال دستی پروژه</h3><button type="button" data-close aria-label="بستن">×</button></header><p data-title></p><p>آخرین اطلاعات ذخیره‌شدهٔ کارت ارسال می‌شود. تغییرات ویرایش را ابتدا ذخیره کنید.</p><div class="ziggurat-manual-tools"><button type="button" data-select="installer">همهٔ نصاب‌ها</button><button type="button" data-select="company">همهٔ شرکت‌ها</button><button type="button" data-select="all">همهٔ گیرنده‌ها</button><button type="button" data-select="none">لغو انتخاب</button></div><div data-targets></div><label data-repeat hidden><input type="checkbox"> ارسال دوباره برای گیرنده‌ای که پیام ارسال‌شده یا در صف دارد را تأیید می‌کنم.</label><p role="status" data-status></p><footer><button type="button" data-send>ارسال به انتخاب‌شده‌ها</button><button type="button" data-refresh>بررسی وضعیت</button></footer>';
   document.body.appendChild(dialog);
-  const labels = {sent:'ارسال شد', queued:'در صف', waiting_image:'منتظر ساخت تصویر', scheduling:'در حال ثبت', never:'سابقه‌ای ثبت نشده', render_error:'خطای ساخت تصویر', queue_error:'خطای صف', send_error:'خطای ارسال', upload_error:'خطای بارگذاری', destination_changed:'گیرنده تغییر کرده', destination_unverified:'گروه تأیید نشد', delivery_unknown:'نتیجه نامشخص', configuration_error:'خطای تنظیمات'};
+  const labels = {retrying:'در انتظار تلاش مجدد', sent:'ارسال شد', queued:'در صف', waiting_image:'منتظر ساخت تصویر', scheduling:'در حال ثبت', never:'سابقه‌ای ثبت نشده', render_error:'خطای ساخت تصویر', queue_error:'خطای صف', send_error:'خطای ارسال', upload_error:'خطای بارگذاری', destination_changed:'گیرنده تغییر کرده', destination_unverified:'گروه تأیید نشد', delivery_unknown:'نتیجه نامشخص', configuration_error:'خطای تنظیمات'};
   let projectId, targets = [], busy = false, requestId = '', selectedSignature = '';
   const status = dialog.querySelector('[data-status]');
   const repeat = dialog.querySelector('[data-repeat]');
@@ -28,10 +28,11 @@
   function selection() {return [...dialog.querySelectorAll('[data-target]:checked')].map(input => input.value);}
   function updateRepeat() {
     const keys = selection();
-    repeat.hidden = !targets.some(t => keys.includes(t.key) && ['sent','queued','waiting_image','scheduling'].includes(t.status));
+    repeat.hidden = !targets.some(t => keys.includes(t.key) && ['sent','queued','waiting_image','scheduling','retrying'].includes(t.status));
     send.disabled = busy || !keys.length;
   }
   function render(data) {
+    document.dispatchEvent(new CustomEvent('ziggurat:manual-notice-status', {detail: projectId}));
     dialog.querySelector('[data-title]').textContent = data.title;
     const selected = selection();
     targets = data.targets;

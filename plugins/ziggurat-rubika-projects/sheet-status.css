@@ -1,0 +1,16 @@
+[data-project-board] [data-project-handoff][data-notice-tone="sent"]{background:#e5f4e9;border-color:#36804c;color:#205d33}
+[data-project-board] [data-project-handoff][data-notice-tone="pending"]{background:#fff1c6;border-color:#b58a22;color:#76570d}
+[data-project-board] [data-project-handoff][data-notice-tone="error"]{background:#fde8e8;border-color:#be4949;color:#982d2d}
+[data-project-board] [data-project-handoff][data-notice-tone]:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.ziggurat-sheet-status{margin-block:14px;padding:14px;border:1px solid #dfd6c6;border-radius:12px;background:#fff;direction:rtl;font-family:inherit;text-align:start}
+.ziggurat-sheet-status[hidden]{display:none}
+.ziggurat-sheet-status>header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-block-end:12px}
+.ziggurat-sheet-status h4{margin:0;font-size:15px}
+.ziggurat-sheet-status>header button{font:inherit;font-size:12px;border:1px solid #b78a31;border-radius:8px;background:#fff;padding:6px 10px;color:#604a20;cursor:pointer}
+.ziggurat-sheet-status__recipient{padding-block:10px;border-block-start:1px solid #eee6d9;line-height:1.9;font-size:13px}
+.ziggurat-sheet-status__recipient strong{display:block;color:#242522}
+.ziggurat-sheet-status__label{font-weight:bold}
+.ziggurat-sheet-status__recipient p{margin-block:4px;font-size:13px;overflow-wrap:anywhere}
+.ziggurat-sheet-status__recipient small{display:block;color:#6b6254}
+.ziggurat-sheet-status__error{padding:10px;border:1px solid #be4949;background:#fde8e8;color:#982d2d;border-radius:8px}
+@media(max-width:600px){.ziggurat-sheet-status{padding:10px}.ziggurat-sheet-status>header button{min-height:36px}}

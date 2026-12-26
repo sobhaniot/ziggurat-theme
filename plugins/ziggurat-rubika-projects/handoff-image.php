@@ -85,13 +85,27 @@ function ziggurat_handoff_image($project, $person, $person_id = 0, $company_fiel
 }
 
 function ziggurat_bot_upload_image($url, $fields, $path, $field, $mime = 'image/png', $filename = 'execution-sheet.png') {
-    if (!function_exists('curl_init') || !wp_http_validate_url($url) || wp_parse_url($url,PHP_URL_SCHEME)!=='https') return false;
+    if (!function_exists('curl_init') || !wp_http_validate_url($url) || wp_parse_url($url,PHP_URL_SCHEME)!=='https') {
+        if (function_exists('ziggurat_bot_debug_event')) ziggurat_bot_debug_event('upload_transport_error', [
+            'reason' => !function_exists('curl_init') ? 'curl_unavailable' : 'invalid_upload_url',
+        ]);
+        return false;
+    }
     $handle = curl_init($url);
     $fields[$field] = new CURLFile($path,$mime,$filename);
     curl_setopt_array($handle,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>$fields,CURLOPT_RETURNTRANSFER=>true,
         CURLOPT_FOLLOWLOCATION=>false,CURLOPT_TIMEOUT=>35,CURLOPT_CAINFO=>ABSPATH.WPINC.'/certificates/ca-bundle.crt']);
     $body = curl_exec($handle);
     $status = curl_getinfo($handle,CURLINFO_RESPONSE_CODE);
+    $error_number = curl_errno($handle);
+    $error_message = curl_error($handle);
+    if (($body === false || $status < 200 || $status >= 300) && function_exists('ziggurat_bot_debug_event')) {
+        ziggurat_bot_debug_event('upload_transport_error', [
+            'http_status' => $status, 'curl_errno' => $error_number,
+            'message' => ziggurat_bot_debug_clean($error_message),
+            'file_bytes' => is_file($path) ? filesize($path) : 0,
+        ]);
+    }
     curl_close($handle);
     return $body === false ? false : [$status,json_decode($body,true)];
 }

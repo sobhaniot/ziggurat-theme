@@ -956,7 +956,7 @@ function zigurat_invoice_save($data)
     }
     if (!$existing && $copied_from_invoice_id) {
         $copy_source = zigurat_invoice_get($copied_from_invoice_id);
-        if (!$copy_source || $copy_source->document_type !== $type) {
+        if (!$copy_source || $copy_source->document_type !== $type || !empty($copy_source->parent_invoice_id)) {
             return new WP_Error('invalid_copy_source', 'فاکتور مبدأ برای کپی معتبر نیست.');
         }
     }
@@ -1310,11 +1310,77 @@ function zigurat_invoice_save($data)
             return new WP_Error('database', 'وضعیت تسویه فاکتور ذخیره نشد.');
         }
     }
+    $copied_child_ids = array();
+    if (!$existing && $copied_from_invoice_id) {
+        $source_root = $wpdb->get_row($wpdb->prepare(
+            "SELECT id, allow_branches FROM {$invoice_table} WHERE id = %d FOR UPDATE",
+            $copied_from_invoice_id
+        ));
+        if (!$source_root) {
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('invalid_copy_source', 'فاکتور مبدأ پیدا نشد.');
+        }
+        $children = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM {$invoice_table} WHERE parent_invoice_id = %d ORDER BY number_suffix ASC, id ASC FOR UPDATE",
+            $copied_from_invoice_id
+        ));
+        if ($wpdb->last_error) {
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('database', 'خواندن انشعاب‌ها انجام نشد.');
+        }
+        if ($children) {
+            $updated = $wpdb->update($invoice_table, array('allow_branches'=>1, 'number_suffix'=>1), array('id'=>$invoice_id));
+            if ($updated === false) {
+                $wpdb->query('ROLLBACK');
+                return new WP_Error('database', 'ثبت انشعاب‌های کپی انجام نشد.');
+            }
+            $suffix = 1;
+            foreach ($children as $child) {
+                $child_data = $invoice_data;
+                foreach (array('subject','project_name','contract_number','contract_date','customer_name','customer_national_id','customer_economic_no','customer_province','customer_county','customer_city','customer_postal_code','customer_address','customer_phone','subtotal','discount','shipping','shipping_mode','shipping_rate','overhead_rate','overhead_amount','insurance_rate','insurance_amount','tax_rate','tax_amount','grand_total','notes','payment_info') as $key) {
+                    if (isset($child->$key)) {
+                        $child_data[$key] = $child->$key;
+                    }
+                }
+                $child_data['parent_invoice_id'] = $invoice_id;
+                $child_data['number_suffix'] = ++$suffix;
+                $child_data['allow_branches'] = 1;
+                $child_data['copied_from_invoice_id'] = (int) $child->id;
+                $child_data['deduction_amount'] = 0;
+                $child_data['deduction_note'] = '';
+                $child_data['paid_amount'] = 0;
+                $child_data['balance'] = $type === 'invoice' ? (int) $child_data['grand_total'] : 0;
+                $child_data['payment_status'] = $type === 'invoice' ? 'unpaid' : 'not_applicable';
+                $inserted = $wpdb->insert($invoice_table, $child_data);
+                $child_id = (int) $wpdb->insert_id;
+                if (!$inserted || !$child_id) {
+                    $wpdb->query('ROLLBACK');
+                    return new WP_Error('database', 'کپی انشعاب انجام نشد.');
+                }
+                $copied_items = $wpdb->query($wpdb->prepare(
+                    "INSERT INTO {$items_table} (invoice_id, position, description, quantity, unit, unit_price, discount, line_total)
+                     SELECT %d, position, description, quantity, unit, unit_price, discount, line_total FROM {$items_table} WHERE invoice_id = %d",
+                    $child_id, $child->id
+                ));
+                if ($copied_items === false) {
+                    $wpdb->query('ROLLBACK');
+                    return new WP_Error('database', 'کپی ردیف‌های انشعاب انجام نشد.');
+                }
+                $copied_child_ids[] = $child_id;
+            }
+        }
+    }
     if ($wpdb->query('COMMIT') === false) {
         $wpdb->query('ROLLBACK');
         return new WP_Error('database', 'ثبت نهایی فاکتور انجام نشد.');
     }
     $saved_invoice = zigurat_invoice_get($invoice_id);
+    foreach ($copied_child_ids as $child_id) {
+        $copied_child = zigurat_invoice_get($child_id);
+        if ($copied_child) {
+            do_action('zigurat_invoice_saved', $copied_child, null);
+        }
+    }
     if ($saved_invoice) {
         /**
          * Runs only after the invoice and all of its rows have been committed.

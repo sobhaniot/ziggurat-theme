@@ -560,7 +560,9 @@
     }
     var form = document.createElement('form');
     form.method = 'post';
-    form.action = config.pdfViewUrl;
+    var viewUrl = new URL(config.pdfViewUrl, window.location.href);
+    viewUrl.pathname = viewUrl.pathname.replace(/\/$/, '') + '/' + encodeURIComponent(pdfFilename());
+    form.action = viewUrl.toString();
     form.enctype = 'multipart/form-data';
     form.hidden = true;
     var nonce = document.createElement('input');

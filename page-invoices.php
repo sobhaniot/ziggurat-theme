@@ -283,7 +283,7 @@ if ($editing_invoice) {
     }
 } elseif ($copy_from_id) {
     $candidate_copy = zigurat_invoice_get($copy_from_id);
-    if ($candidate_copy) {
+    if ($candidate_copy && empty($candidate_copy->parent_invoice_id)) {
         $copy_source = $candidate_copy;
         $brand = in_array($brand, array('official', 'unofficial'), true) ? $brand : $copy_source->brand;
         $document_type = $copy_source->document_type;
@@ -299,6 +299,23 @@ if (!in_array($brand, array('official','unofficial'), true)) { $brand = ''; }
 if (!in_array($document_type, array('proforma','invoice'), true)) { $document_type = 'proforma'; }
 if ($view === 'manage') { $view = 'list'; }
 if ($brand && $view === '') { $view = 'list'; }
+
+if ($view === 'form') {
+    $tab_document = $editing_invoice ?: ($source_proforma ?: ($branch_source ?: ($correction_source ?: $copy_source)));
+    $tab_title = $tab_document ? trim((string) ($tab_document->subject ?? '')) : '';
+    if ($tab_title === '' && $tab_document) {
+        $tab_title = trim((string) ($tab_document->project_name ?? ''));
+    }
+    if ($tab_title === '') {
+        $tab_title = zigurat_invoice_document_label($document_type);
+        if ($tab_document) {
+            $tab_title .= ' ' . zigurat_invoice_object_number($tab_document);
+        }
+    }
+    add_filter('pre_get_document_title', static function () use ($tab_title) {
+        return wp_strip_all_tags($tab_title);
+    }, 999);
+}
 
 get_header();
 ?>

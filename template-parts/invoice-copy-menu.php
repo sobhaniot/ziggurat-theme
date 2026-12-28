@@ -4,6 +4,9 @@ if (!defined('ABSPATH')) {
 }
 
 $invoice = $args['invoice'];
+if (!empty($invoice->parent_invoice_id)) {
+    return;
+}
 $labels = array('official' => 'کپی در رسمی', 'unofficial' => 'کپی در غیررسمی');
 $other_brand = $invoice->brand === 'official' ? 'unofficial' : 'official';
 ?>
